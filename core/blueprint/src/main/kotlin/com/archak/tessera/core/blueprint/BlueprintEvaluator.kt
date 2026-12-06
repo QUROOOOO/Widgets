@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 
 object BlueprintEvaluator {
 
-  private val tokenRegex = Regex("\\{([a-zA-Z0-9_.]+)}")
+  private val tokenRegex = Regex("\\{([a-zA-Z0-9_.]+)\\}")
 
   fun evaluate(expression: String, data: WidgetRenderData): String {
     if (!expression.contains('{')) return expression

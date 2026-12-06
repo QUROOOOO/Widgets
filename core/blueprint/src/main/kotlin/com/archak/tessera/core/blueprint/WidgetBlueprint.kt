@@ -2,6 +2,7 @@ package com.archak.tessera.core.blueprint
 
 import com.archak.tessera.core.model.ExpressiveShapeId
 import com.archak.tessera.core.model.WidgetCategory
+import com.archak.tessera.core.model.WidgetColorPreset
 import com.archak.tessera.core.model.WidgetSizeBucket
 import com.archak.tessera.core.model.WidgetWorld
 import kotlinx.serialization.SerialName
@@ -153,6 +154,8 @@ data class WidgetBlueprint(
   val category: WidgetCategory,
   val world: WidgetWorld,
   val defaultSize: WidgetSizeBucket = WidgetSizeBucket.MEDIUM_4X2,
+  val supportedSizes: List<WidgetSizeBucket> = listOf(defaultSize),
+  val defaultColorPreset: WidgetColorPreset = WidgetColorPreset.DYNAMIC_MONET,
   val containerShape: ExpressiveShapeId = ExpressiveShapeId.PILL,
   val usePolygonContainer: Boolean = false,
   val showGlassBorder: Boolean = false,

@@ -4,8 +4,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,7 +23,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.archak.tessera.core.model.WidgetColorPreset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
@@ -177,20 +183,31 @@ fun GalleryScreen(
         ) { page ->
           val world = featuredWorlds[page]
           val isSelected = selectedWorld == world
+          val worldPreset = when (world) {
+            WidgetWorld.MATERIAL_EXPRESSIVE -> WidgetColorPreset.SAGE_PINE
+            WidgetWorld.PIXEL_AMBIENT -> WidgetColorPreset.SKY_NAVY
+            WidgetWorld.NOTHING_DOT_MATRIX -> WidgetColorPreset.NOTHING_TRITONE
+            WidgetWorld.PASTEL_FEAST -> WidgetColorPreset.ROSE_BERRY
+            WidgetWorld.RETRO_DECK -> WidgetColorPreset.HONEY_ESPRESSO
+            WidgetWorld.GLASS_BENTO -> WidgetColorPreset.LAVENDER_PLUM
+            WidgetWorld.MINIMAL_EDITORIAL -> WidgetColorPreset.PEACH_MAHOGANY
+            else -> WidgetColorPreset.DYNAMIC_MONET
+          }
           val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
           val scale = lerp(0.93f, 1f, 1f - pageOffset.coerceIn(0f, 1f))
+          val baseTint = Color(worldPreset.containerHex).copy(alpha = 0.35f)
           val cardColor by animateColorAsState(
-            targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            targetValue = if (isSelected) Color(worldPreset.containerHex) else MaterialTheme.colorScheme.surfaceContainerHigh,
             animationSpec = M3ExpressiveMotion.defaultEffects(),
             label = "worldCardColor",
           )
-          val textColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+          val textColor = if (isSelected) Color(worldPreset.previewHex) else MaterialTheme.colorScheme.onSurface
 
           OutlinedCard(
             colors = CardDefaults.outlinedCardColors(containerColor = cardColor),
             border = BorderStroke(
-              width = if (isSelected) 1.5.dp else 1.dp,
-              color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+              width = if (isSelected) 2.dp else 1.dp,
+              color = if (isSelected) Color(worldPreset.accentHex) else Color(worldPreset.accentHex).copy(alpha = 0.45f),
             ),
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier
@@ -204,19 +221,32 @@ fun GalleryScreen(
               },
           ) {
             Column(
-              modifier = Modifier.padding(MdSpacing.sm),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
+              modifier = Modifier
+                .background(if (isSelected) Color.Transparent else baseTint)
+                .padding(MdSpacing.sm),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-              Text(
-                text = world.displayName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = textColor,
-              )
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = world.displayName,
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = textColor,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Box(Modifier.size(10.dp).clip(CircleShape).background(Color(worldPreset.accentHex)))
+                  Box(Modifier.size(10.dp).clip(CircleShape).background(Color(worldPreset.containerHex)))
+                  Box(Modifier.size(10.dp).clip(CircleShape).background(Color(worldPreset.previewHex)))
+                }
+              }
               Text(
                 text = world.tagline,
                 style = MaterialTheme.typography.bodySmall,
-                color = textColor.copy(alpha = 0.8f),
+                color = textColor.copy(alpha = 0.85f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -307,6 +337,7 @@ fun GalleryScreen(
             category = bp.category,
             world = bp.world,
             shapeId = bp.containerShape,
+            colorPreset = bp.defaultColorPreset,
           )
         }
         val favScale by animateFloatAsState(
@@ -347,15 +378,26 @@ fun GalleryScreen(
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
                   Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    color = Color(bp.defaultColorPreset.containerHex).copy(alpha = 0.7f),
                     shape = RoundedCornerShape(50),
                   ) {
-                    Text(
-                      text = bp.world.displayName,
-                      style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    Row(
                       modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
+                      horizontalArrangement = Arrangement.spacedBy(5.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Box(
+                        modifier = Modifier
+                          .size(8.dp)
+                          .clip(CircleShape)
+                          .background(Color(bp.defaultColorPreset.accentHex)),
+                      )
+                      Text(
+                        text = bp.defaultColorPreset.displayName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(bp.defaultColorPreset.previewHex),
+                      )
+                    }
                   }
                   Text(
                     text = bp.defaultSize.label,
@@ -396,7 +438,10 @@ fun GalleryScreen(
   // Clean Widget Detail & Pin Sheet
   detailBlueprint?.let { bp ->
     var chosenSize by remember(bp) { mutableStateOf(bp.defaultSize) }
-    val sizedBp = remember(bp, chosenSize) { bp.copy(defaultSize = chosenSize) }
+    var chosenPreset by remember(bp) { mutableStateOf(bp.defaultColorPreset) }
+    val sizedBp = remember(bp, chosenSize, chosenPreset) {
+      bp.copy(defaultSize = chosenSize, defaultColorPreset = chosenPreset)
+    }
     val sizedInstance = remember(sizedBp) {
       WidgetInstance(
         appWidgetId = -1,
@@ -404,6 +449,7 @@ fun GalleryScreen(
         category = sizedBp.category,
         world = sizedBp.world,
         shapeId = sizedBp.containerShape,
+        colorPreset = sizedBp.defaultColorPreset,
       )
     }
 
@@ -429,9 +475,36 @@ fun GalleryScreen(
           maxPreviewHeightDp = 190,
         )
 
-        Text("Preview Size", style = MaterialTheme.typography.labelLarge)
+        Text("Color Harmony", style = MaterialTheme.typography.labelLarge)
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs),
+        ) {
+          WidgetColorPreset.entries.forEach { preset ->
+            FilterChip(
+              selected = chosenPreset == preset,
+              onClick = { chosenPreset = preset },
+              leadingIcon = {
+                Box(
+                  modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(Color(preset.accentHex)),
+                )
+              },
+              label = { Text(preset.displayName) },
+            )
+          }
+        }
+
+        Text(
+          if (bp.supportedSizes.size <= 1) "Supported Size (1:1 Locked)" else "Preview Size",
+          style = MaterialTheme.typography.labelLarge,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
-          listOf(WidgetSizeBucket.COMPACT_2X1, WidgetSizeBucket.SQUARE_2X2, WidgetSizeBucket.MEDIUM_4X2).forEach { sz ->
+          bp.supportedSizes.forEach { sz ->
             val corner by animateDpAsState(
               targetValue = if (chosenSize == sz) 24.dp else 10.dp,
               animationSpec = M3ExpressiveMotion.fastSpatial(),

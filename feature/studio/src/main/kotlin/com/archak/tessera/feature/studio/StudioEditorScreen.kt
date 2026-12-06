@@ -73,6 +73,7 @@ import com.archak.tessera.core.designsystem.M3ExpressiveMotion
 import com.archak.tessera.core.designsystem.MdSpacing
 import com.archak.tessera.core.designsystem.expressiveBounceClick
 import com.archak.tessera.core.model.ExpressiveShapeId
+import com.archak.tessera.core.model.WidgetColorPreset
 import com.archak.tessera.core.model.WidgetInstance
 import com.archak.tessera.core.model.WidgetRenderData
 import com.archak.tessera.core.model.WidgetWorld
@@ -100,6 +101,7 @@ fun StudioEditorScreen(
   var activeTab by remember { mutableStateOf(StudioTab.STYLE) }
   var activeBlueprint by remember(initialBlueprint) { mutableStateOf(initialBlueprint) }
   var world by remember(initialBlueprint) { mutableStateOf(initialBlueprint.world) }
+  var colorPreset by remember(initialBlueprint) { mutableStateOf(initialBlueprint.defaultColorPreset) }
   var shapeId by remember(initialBlueprint) { mutableStateOf(initialBlueprint.containerShape) }
   var usePolygon by remember(initialBlueprint) { mutableStateOf(initialBlueprint.usePolygonContainer) }
   var cornerRadiusDp by remember(initialBlueprint) { mutableFloatStateOf(24f) }
@@ -131,9 +133,10 @@ fun StudioEditorScreen(
     }
   }
 
-  val workingBlueprint = remember(activeBlueprint, world, shapeId, usePolygon, highContrastScrim) {
+  val workingBlueprint = remember(activeBlueprint, world, colorPreset, shapeId, usePolygon, highContrastScrim) {
     activeBlueprint.copy(
       world = world,
+      defaultColorPreset = colorPreset,
       containerShape = shapeId,
       usePolygonContainer = usePolygon,
       showHighContrastScrim = highContrastScrim,
@@ -142,6 +145,7 @@ fun StudioEditorScreen(
 
   val previewInstance = remember(
     workingBlueprint,
+    colorPreset,
     cornerRadiusDp,
     transparency,
     fontWeight,
@@ -161,6 +165,7 @@ fun StudioEditorScreen(
       useDynamicColor = useDynamicColor,
       accentOverrideHex = accentOverrideHex,
       highContrastScrim = highContrastScrim,
+      colorPreset = colorPreset,
     )
   }
 
@@ -241,6 +246,28 @@ fun StudioEditorScreen(
                   selected = world == w,
                   onClick = { world = w },
                   label = { Text(w.displayName) },
+                )
+              }
+            }
+
+            Text("Color Harmony", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(
+              modifier = Modifier.horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs),
+            ) {
+              WidgetColorPreset.entries.forEach { preset ->
+                FilterChip(
+                  selected = colorPreset == preset,
+                  onClick = { colorPreset = preset },
+                  leadingIcon = {
+                    Box(
+                      modifier = Modifier
+                        .size(12.dp)
+                        .clip(CircleShape)
+                        .background(Color(preset.accentHex)),
+                    )
+                  },
+                  label = { Text(preset.displayName) },
                 )
               }
             }

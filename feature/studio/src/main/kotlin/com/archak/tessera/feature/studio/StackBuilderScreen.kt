@@ -1,6 +1,10 @@
 package com.archak.tessera.feature.studio
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -21,12 +29,14 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,9 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.archak.tessera.core.blueprint.BuiltInBlueprints
+import com.archak.tessera.core.designsystem.M3ExpressiveMotion
 import com.archak.tessera.core.designsystem.MdSpacing
 import com.archak.tessera.core.model.SmartContextRule
 import com.archak.tessera.core.model.StackCardConfig
@@ -64,64 +77,104 @@ fun StackBuilderScreen(
   }
   var showAddCardDialog by remember { mutableStateOf(false) }
 
-  val activeCard = editingStack.cards.getOrNull(editingStack.activeIndex.coerceIn(0, (editingStack.cards.size - 1).coerceAtLeast(0)))
+  val pagerState = rememberPagerState(pageCount = { editingStack.cards.size.coerceAtLeast(1) })
 
   LazyColumn(
     modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(MdSpacing.sm),
+    contentPadding = PaddingValues(horizontal = MdSpacing.sm, vertical = MdSpacing.xs),
     verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
   ) {
-    item {
-      Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
-        Text("Universal Smart Stack", style = MaterialTheme.typography.headlineMedium)
+    item(key = "stack_header") {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Smart Stacks", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-          "Samsung One UI–style stack for ANY launcher. Combine up to 7 mixed widgets in a single slot.",
-          style = MaterialTheme.typography.bodyMedium,
+          "Swipe to preview cards. Mix up to 7 widgets inside one home-screen slot.",
+          style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
 
-    if (activeCard != null) {
-      item {
-        val bp = BuiltInBlueprints.findById(activeCard.blueprintId)
-        BlueprintPreviewSurface(
-          blueprint = bp,
-          instance = WidgetInstance(
-            appWidgetId = editingStack.appWidgetId,
-            blueprintId = bp.id,
-            category = bp.category,
-            world = bp.world,
-            shapeId = bp.containerShape,
-          ),
-          renderData = renderData,
-        )
+    if (editingStack.cards.isNotEmpty()) {
+      item(key = "stack_pager") {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
+        ) {
+          HorizontalPager(
+            state = pagerState,
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth(),
+          ) { page ->
+            val card = editingStack.cards[page]
+            val bp = remember(card.blueprintId) { BuiltInBlueprints.findById(card.blueprintId) }
+            val instance = remember(editingStack.appWidgetId, bp) {
+              WidgetInstance(
+                appWidgetId = editingStack.appWidgetId,
+                blueprintId = bp.id,
+                category = bp.category,
+                world = bp.world,
+                shapeId = bp.containerShape,
+              )
+            }
+            BlueprintPreviewSurface(
+              blueprint = bp,
+              instance = instance,
+              renderData = renderData,
+              maxPreviewHeightDp = 160,
+            )
+          }
+
+          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            editingStack.cards.indices.forEach { idx ->
+              val active = pagerState.currentPage == idx
+              val pillWidth by animateDpAsState(
+                targetValue = if (active) 20.dp else 7.dp,
+                animationSpec = M3ExpressiveMotion.fastSpatial(),
+                label = "stackDotWidth",
+              )
+              Box(
+                modifier = Modifier
+                  .height(7.dp)
+                  .width(pillWidth)
+                  .clip(CircleShape)
+                  .background(
+                    if (active) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant,
+                  ),
+              )
+            }
+          }
+        }
       }
     }
 
-    item {
-      ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = MaterialTheme.shapes.extraLarge,
+    item(key = "stack_controls") {
+      OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(24.dp),
       ) {
         Column(
           modifier = Modifier.padding(MdSpacing.sm),
           verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
         ) {
-          Text("Stack Interaction Mode", style = MaterialTheme.typography.titleSmall)
-          Row(horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
-            StackMode.entries.forEach { mode ->
-              FilterChip(
+          Text("Home-Screen Interaction", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            StackMode.entries.forEachIndexed { idx, mode ->
+              SegmentedButton(
                 selected = editingStack.mode == mode,
                 onClick = {
                   val next = editingStack.copy(mode = mode)
                   editingStack = next
                   onSaveStack(next)
                 },
-                label = { Text(mode.label) },
+                shape = SegmentedButtonDefaults.itemShape(index = idx, count = StackMode.entries.size),
+                label = { Text(if (mode == StackMode.ROLODEX_SWIPE) "Vertical Swipe" else "Flipper + Dots") },
               )
             }
           }
+
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -130,7 +183,7 @@ fun StackBuilderScreen(
             Column(modifier = Modifier.weight(1f)) {
               Text("Smart Context Auto-Promote", style = MaterialTheme.typography.bodyMedium)
               Text(
-                "Auto-surfaces Media when playing, Battery when charging, or Agenda before meetings",
+                "Auto-surfaces Media, Charging, or Agenda when active",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -158,14 +211,14 @@ fun StackBuilderScreen(
             ) {
               Icon(Icons.Rounded.Add, contentDescription = null)
               Spacer(Modifier.width(6.dp))
-              Text("Add Card (${editingStack.cards.size}/7)")
+              Text("Add (${editingStack.cards.size}/7)")
             }
             Button(
               onClick = {
                 val ok = WidgetPinHelper.requestPin(context, WidgetCategory.STACK)
                 onStatusMessage(
-                  if (ok) "Smart Stack pin prompt sent to launcher"
-                  else "Add 'Tessera Smart Stack' from your launcher's widget picker",
+                  if (ok) "Smart Stack pin prompt sent"
+                  else "Add 'Tessera Smart Stack' from your launcher widget picker",
                 )
               },
               modifier = Modifier
@@ -182,9 +235,10 @@ fun StackBuilderScreen(
     }
 
     itemsIndexed(editingStack.cards, key = { _, c -> c.cardId }) { index, card ->
-      ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = MaterialTheme.shapes.large,
+      OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(18.dp),
       ) {
         Row(
           modifier = Modifier
@@ -193,7 +247,7 @@ fun StackBuilderScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Column(modifier = Modifier.weight(1f)) {
-            Text("${index + 1}. ${card.label}", style = MaterialTheme.typography.titleSmall)
+            Text("${index + 1}. ${card.label}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             Text(
               "${card.world.displayName} · ${card.contextRule.label}",
               style = MaterialTheme.typography.bodySmall,
@@ -256,7 +310,7 @@ fun StackBuilderScreen(
       onDismissRequest = { showAddCardDialog = false },
       title = { Text("Add Widget to Stack") },
       text = {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           itemsIndexed(BuiltInBlueprints.all) { _, bp ->
             TextButton(
               onClick = {
@@ -276,7 +330,7 @@ fun StackBuilderScreen(
               },
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Text("${bp.title} (${bp.world.displayName})", modifier = Modifier.fillMaxWidth())
+              Text("${bp.title} · ${bp.world.displayName}", modifier = Modifier.fillMaxWidth())
             }
           }
         }

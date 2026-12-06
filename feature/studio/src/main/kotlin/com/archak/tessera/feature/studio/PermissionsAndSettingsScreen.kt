@@ -5,6 +5,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,12 +16,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,10 +36,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.archak.tessera.core.data.GeocodingCity
 import com.archak.tessera.core.designsystem.MdSpacing
+import com.archak.tessera.core.model.AppThemeMode
 import com.archak.tessera.core.sensors.BatteryAndBleRepository
 import com.archak.tessera.core.sensors.CalendarAndTorchRepository
 import com.archak.tessera.core.sensors.MediaBridgeService
@@ -44,10 +54,15 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun PermissionsAndSettingsScreen(
+  themeMode: AppThemeMode,
+  dynamicColor: Boolean,
+  onThemeModeChange: (AppThemeMode) -> Unit,
+  onDynamicColorChange: (Boolean) -> Unit,
   onStatusMessage: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val clipboard = LocalClipboardManager.current
   val scope = rememberCoroutineScope()
   val repo = remember { WidgetServiceLocator.repository(context) }
   val weatherClient = remember { WidgetServiceLocator.weatherClient() }
@@ -65,7 +80,7 @@ fun PermissionsAndSettingsScreen(
     ActivityResultContracts.RequestMultiplePermissions(),
   ) { results ->
     val anyGranted = results.values.any { it }
-    onStatusMessage(if (anyGranted) "Permissions updated" else "Permission denied — widgets stay in graceful fallback")
+    onStatusMessage(if (anyGranted) "Permissions updated" else "Permission denied — widgets keep safe fallback")
   }
 
   LazyColumn(
@@ -73,27 +88,53 @@ fun PermissionsAndSettingsScreen(
     contentPadding = PaddingValues(MdSpacing.sm),
     verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
   ) {
-    item {
-      Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
-        Text("Data & Permissions", style = MaterialTheme.typography.headlineMedium)
-        Text(
-          "Zero forced popups. Grant only the sensors your pinned widgets need.",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-
-    item {
-      ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = MaterialTheme.shapes.extraLarge,
+    item(key = "appearance_card") {
+      OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(24.dp),
       ) {
         Column(
           modifier = Modifier.padding(MdSpacing.sm),
           verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
         ) {
-          Text("Weather City (Open-Meteo · Free, No Key)", style = MaterialTheme.typography.titleMedium)
+          Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            AppThemeMode.entries.forEachIndexed { idx, mode ->
+              SegmentedButton(
+                selected = themeMode == mode,
+                onClick = { onThemeModeChange(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index = idx, count = AppThemeMode.entries.size),
+                label = { Text(mode.label) },
+              )
+            }
+          }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text("Material You Dynamic Color", style = MaterialTheme.typography.bodyMedium)
+              Text("Derives app colors from your wallpaper", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = dynamicColor, onCheckedChange = onDynamicColorChange)
+          }
+        }
+      }
+    }
+
+    item(key = "weather_card") {
+      OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(24.dp),
+      ) {
+        Column(
+          modifier = Modifier.padding(MdSpacing.sm),
+          verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
+        ) {
+          Text("Weather Location (Open-Meteo)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs),
@@ -104,6 +145,7 @@ fun PermissionsAndSettingsScreen(
               onValueChange = { cityQuery = it },
               label = { Text("Search city") },
               singleLine = true,
+              shape = RoundedCornerShape(16.dp),
               modifier = Modifier.weight(1f),
             )
             Button(
@@ -123,7 +165,7 @@ fun PermissionsAndSettingsScreen(
                   repo.setCityCoordinates(city.name, city.latitude, city.longitude)
                   WeatherSyncWorker.enqueueImmediate(context)
                   cityResults = emptyList()
-                  onStatusMessage("Weather city set to ${city.name} (${city.country}); syncing…")
+                  onStatusMessage("Weather city set to ${city.name}; syncing…")
                 }
               },
               modifier = Modifier.fillMaxWidth(),
@@ -135,28 +177,75 @@ fun PermissionsAndSettingsScreen(
       }
     }
 
+    item(key = "backup_card") {
+      OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(24.dp),
+      ) {
+        Column(
+          modifier = Modifier.padding(MdSpacing.sm),
+          verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
+        ) {
+          Text("Backup & Restore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+          Text(
+            "Copy all custom blueprints and stacks as JSON.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs),
+          ) {
+            FilledTonalButton(
+              onClick = {
+                val bundle = repo.exportBackupJson()
+                clipboard.setText(AnnotatedString(bundle))
+                onStatusMessage("Backup JSON copied to clipboard")
+              },
+              modifier = Modifier.weight(1f),
+            ) { Text("Copy Backup") }
+            FilledTonalButton(
+              onClick = {
+                val clip = clipboard.getText()?.text.orEmpty()
+                if (clip.isBlank()) {
+                  onStatusMessage("Clipboard is empty")
+                } else {
+                  repo.restoreBackupJson(clip)
+                    .onSuccess { count -> onStatusMessage("Restored $count items from backup") }
+                    .onFailure { onStatusMessage("Invalid backup JSON") }
+                }
+              },
+              modifier = Modifier.weight(1f),
+            ) { Text("Restore Clipboard") }
+          }
+        }
+      }
+    }
+
     val rows = listOf(
       Triple("Notification Access (Media Deck)", mediaGranted) {
         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       },
-      Triple("Usage Access (Screen Time Bento)", usageGranted) {
+      Triple("Usage Access (Screen Time)", usageGranted) {
         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       },
-      Triple("Activity Recognition (Steps Burst)", stepsGranted) {
+      Triple("Activity Recognition (Steps)", stepsGranted) {
         runtimePermLauncher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
       },
-      Triple("Calendar Access (At a Glance & Agenda)", calendarGranted) {
+      Triple("Calendar Access (At a Glance)", calendarGranted) {
         runtimePermLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR))
       },
-      Triple("Bluetooth Connect (BLE Battery 0x180F)", bleGranted) {
+      Triple("Bluetooth Connect (BLE Battery)", bleGranted) {
         runtimePermLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
       },
     )
 
     items(rows) { (title, granted, onGrant) ->
-      ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = MaterialTheme.shapes.large,
+      OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(18.dp),
       ) {
         Row(
           modifier = Modifier

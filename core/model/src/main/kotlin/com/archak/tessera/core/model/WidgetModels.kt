@@ -10,6 +10,23 @@ enum class AppThemeMode(val label: String) {
 }
 
 @Serializable
+enum class WidgetColorPreset(
+  val displayName: String,
+  val previewHex: Long,
+  val containerHex: Long,
+  val accentHex: Long,
+) {
+  DYNAMIC_MONET("Dynamic", 0xFF3959B8, 0xFFDCE2FF, 0xFF7B526E),
+  SAGE_PINE("Sage", 0xFF0F6E47, 0xFFC7F2DC, 0xFF23B574),
+  HONEY_ESPRESSO("Honey", 0xFFF2C94C, 0xFFFFF0C9, 0xFF594314),
+  PEACH_MAHOGANY("Peach", 0xFFE07A2B, 0xFFFFE6D5, 0xFF6E3219),
+  ROSE_BERRY("Rose", 0xFFF05A7E, 0xFFFFD8E2, 0xFF782C44),
+  LAVENDER_PLUM("Lavender", 0xFFB58AE8, 0xFFEFE6FF, 0xFFE87CE2),
+  SKY_NAVY("Sky", 0xFF3B82F6, 0xFFDCEBFF, 0xFFF59E0B),
+  NOTHING_TRITONE("Nothing", 0xFFD71921, 0xFF111214, 0xFFF5F6F8),
+}
+
+@Serializable
 enum class WidgetWorld(val displayName: String, val tagline: String) {
   MATERIAL_EXPRESSIVE("M3 Expressive", "Organic shapes, spring motion, dynamic Monet"),
   PIXEL_AMBIENT("Pixel Ambient", "Scallop pills, high-contrast scrims, clean clarity"),
@@ -97,6 +114,7 @@ data class WidgetInstance(
   val cornerRadiusDp: Float = 24f,
   val transparency: Float = 0.94f,
   val useDynamicColor: Boolean = true,
+  val colorPreset: WidgetColorPreset = WidgetColorPreset.DYNAMIC_MONET,
   val accentOverrideHex: String? = null,
   val fontWeight: Int = 500,
   val fontRoundness: Float = 50f,

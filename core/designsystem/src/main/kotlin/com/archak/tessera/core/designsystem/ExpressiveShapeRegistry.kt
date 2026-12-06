@@ -94,18 +94,30 @@ object ExpressiveShapeRegistry {
     }
   }
 
-  fun androidPath(id: ExpressiveShapeId, width: Float, height: Float, inset: Float = 0f): Path {
+  fun androidPath(
+    id: ExpressiveShapeId,
+    width: Float,
+    height: Float,
+    inset: Float = 0f,
+    uniformAspect: Boolean = false,
+  ): Path {
     val path = polygonFor(id).toPath(Path())
     val bounds = RectF()
     path.computeBounds(bounds, true)
     val matrix = Matrix()
     val targetW = (width - inset * 2f).coerceAtLeast(1f)
     val targetH = (height - inset * 2f).coerceAtLeast(1f)
-    val scaleX = if (bounds.width() > 0f) targetW / bounds.width() else 1f
-    val scaleY = if (bounds.height() > 0f) targetH / bounds.height() else 1f
+    val rawScaleX = if (bounds.width() > 0f) targetW / bounds.width() else 1f
+    val rawScaleY = if (bounds.height() > 0f) targetH / bounds.height() else 1f
+    val scaleX = if (uniformAspect) minOf(rawScaleX, rawScaleY) else rawScaleX
+    val scaleY = if (uniformAspect) minOf(rawScaleX, rawScaleY) else rawScaleY
+    val scaledW = bounds.width() * scaleX
+    val scaledH = bounds.height() * scaleY
+    val offsetX = (width - scaledW) / 2f
+    val offsetY = (height - scaledH) / 2f
     matrix.postTranslate(-bounds.left, -bounds.top)
     matrix.postScale(scaleX, scaleY)
-    matrix.postTranslate(inset, inset)
+    matrix.postTranslate(offsetX, offsetY)
     path.transform(matrix)
     return path
   }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -16,10 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.archak.tessera.core.model.WidgetColorPreset
 import com.archak.tessera.core.model.WidgetWorld
 
 private val TesseraLightScheme = lightColorScheme(
@@ -125,65 +124,50 @@ object WidgetPaletteResolver {
     darkTheme: Boolean,
     useDynamicColor: Boolean,
     accentOverrideHex: String? = null,
+    preset: WidgetColorPreset = WidgetColorPreset.DYNAMIC_MONET,
   ): WidgetPaletteArgb {
+    val effectivePreset = when {
+      preset != WidgetColorPreset.DYNAMIC_MONET -> preset
+      world == WidgetWorld.NOTHING_DOT_MATRIX -> WidgetColorPreset.NOTHING_TRITONE
+      world == WidgetWorld.PASTEL_FEAST -> WidgetColorPreset.ROSE_BERRY
+      world == WidgetWorld.RETRO_DECK -> WidgetColorPreset.HONEY_ESPRESSO
+      else -> WidgetColorPreset.DYNAMIC_MONET
+    }
+
+    if (effectivePreset != WidgetColorPreset.DYNAMIC_MONET) {
+      val base = resolvePreset(effectivePreset, darkTheme)
+      val overrideColor = accentOverrideHex?.let { parseHexColorOrNull(it) }
+      return if (overrideColor != null) base.copy(accent = overrideColor, primary = overrideColor) else base
+    }
+
     val dynamicScheme = if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else null
 
     val base = when (world) {
-      WidgetWorld.NOTHING_DOT_MATRIX -> if (darkTheme) {
-        WidgetPaletteArgb(
-          background = 0xFF0E0E10.toInt(),
-          surfaceVariant = 0xFF1A1A1E.toInt(),
-          primary = 0xFFFFFFFF.toInt(),
-          onPrimary = 0xFF0E0E10.toInt(),
-          primaryContainer = 0xFF232327.toInt(),
-          onPrimaryContainer = 0xFFF2F2F5.toInt(),
-          secondaryContainer = 0xFF1F1F23.toInt(),
-          onSecondaryContainer = 0xFFD0D0D6.toInt(),
-          onSurface = 0xFFF7F7FA.toInt(),
-          onSurfaceVariant = 0xFF9E9EA6.toInt(),
-          accent = 0xFFFF2D20.toInt(),
-          outline = 0xFF34343B.toInt(),
-        )
-      } else {
-        WidgetPaletteArgb(
-          background = 0xFFF5F5F7.toInt(),
-          surfaceVariant = 0xFFE9E9EE.toInt(),
-          primary = 0xFF111113.toInt(),
-          onPrimary = 0xFFFFFFFF.toInt(),
-          primaryContainer = 0xFFE2E2E8.toInt(),
-          onPrimaryContainer = 0xFF111113.toInt(),
-          secondaryContainer = 0xFFEAEAEE.toInt(),
-          onSecondaryContainer = 0xFF2E2E34.toInt(),
-          onSurface = 0xFF111113.toInt(),
-          onSurfaceVariant = 0xFF5D5D66.toInt(),
-          accent = 0xFFE5251A.toInt(),
-          outline = 0xFFD2D2DA.toInt(),
-        )
-      }
+      WidgetWorld.NOTHING_DOT_MATRIX -> resolvePreset(WidgetColorPreset.NOTHING_TRITONE, darkTheme)
 
       WidgetWorld.MINIMAL_EDITORIAL -> if (darkTheme) {
         WidgetPaletteArgb(
-          background = 0xFF131315.toInt(),
-          surfaceVariant = 0xFF1D1D21.toInt(),
+          background = 0xFF161619.toInt(),
+          surfaceVariant = 0xFF232328.toInt(),
           primary = 0xFFEDEAE4.toInt(),
-          onPrimary = 0xFF131315.toInt(),
-          primaryContainer = 0xFF26262B.toInt(),
+          onPrimary = 0xFF161619.toInt(),
+          primaryContainer = 0xFF2B2B31.toInt(),
           onPrimaryContainer = 0xFFEDEAE4.toInt(),
-          secondaryContainer = 0xFF202024.toInt(),
+          secondaryContainer = 0xFF242429.toInt(),
           onSecondaryContainer = 0xFFC5C2BC.toInt(),
           onSurface = 0xFFEDEAE4.toInt(),
           onSurfaceVariant = 0xFFA29F99.toInt(),
           accent = 0xFFD8D2C5.toInt(),
-          outline = 0xFF333339.toInt(),
+          outline = 0xFF3A3A42.toInt(),
         )
       } else {
         WidgetPaletteArgb(
-          background = 0xFFFAF9F6.toInt(),
+          background = 0xFFFAF8F4.toInt(),
           surfaceVariant = 0xFFEFECE6.toInt(),
           primary = 0xFF171717.toInt(),
-          onPrimary = 0xFFFAF9F6.toInt(),
+          onPrimary = 0xFFFAF8F4.toInt(),
           primaryContainer = 0xFFE8E4DC.toInt(),
           onPrimaryContainer = 0xFF171717.toInt(),
           secondaryContainer = 0xFFEFECE6.toInt(),
@@ -195,73 +179,9 @@ object WidgetPaletteResolver {
         )
       }
 
-      WidgetWorld.PASTEL_FEAST -> if (darkTheme) {
-        WidgetPaletteArgb(
-          background = 0xFF1B1922.toInt(),
-          surfaceVariant = 0xFF292534.toInt(),
-          primary = 0xFFFFB5C2.toInt(),
-          onPrimary = 0xFF3E101C.toInt(),
-          primaryContainer = 0xFF4C2935.toInt(),
-          onPrimaryContainer = 0xFFFFD9DF.toInt(),
-          secondaryContainer = 0xFF2D3C36.toInt(),
-          onSecondaryContainer = 0xFFC5EAD9.toInt(),
-          onSurface = 0xFFF3EFF7.toInt(),
-          onSurfaceVariant = 0xFFC7C0D1.toInt(),
-          accent = 0xFFAEE2CD.toInt(),
-          outline = 0xFF454052.toInt(),
-        )
-      } else {
-        WidgetPaletteArgb(
-          background = 0xFFFFF6F4.toInt(),
-          surfaceVariant = 0xFFF9E5E1.toInt(),
-          primary = 0xFFD95F76.toInt(),
-          onPrimary = 0xFFFFFFFF.toInt(),
-          primaryContainer = 0xFFFFDADE.toInt(),
-          onPrimaryContainer = 0xFF3F0D18.toInt(),
-          secondaryContainer = 0xFFD9F3E7.toInt(),
-          onSecondaryContainer = 0xFF0C3727.toInt(),
-          onSurface = 0xFF211A1D.toInt(),
-          onSurfaceVariant = 0xFF615559.toInt(),
-          accent = 0xFF45A884.toInt(),
-          outline = 0xFFE8CEC9.toInt(),
-        )
-      }
-
-      WidgetWorld.RETRO_DECK -> if (darkTheme) {
-        WidgetPaletteArgb(
-          background = 0xFF191B1E.toInt(),
-          surfaceVariant = 0xFF25282D.toInt(),
-          primary = 0xFFFF9E44.toInt(),
-          onPrimary = 0xFF2B1600.toInt(),
-          primaryContainer = 0xFF422D16.toInt(),
-          onPrimaryContainer = 0xFFFFDDBB.toInt(),
-          secondaryContainer = 0xFF2D3138.toInt(),
-          onSecondaryContainer = 0xFFD9DFE8.toInt(),
-          onSurface = 0xFFF2F4F7.toInt(),
-          onSurfaceVariant = 0xFFA4ACB8.toInt(),
-          accent = 0xFFFF7A2F.toInt(),
-          outline = 0xFF3B4048.toInt(),
-        )
-      } else {
-        WidgetPaletteArgb(
-          background = 0xFFECEAE4.toInt(),
-          surfaceVariant = 0xFFDFDCD4.toInt(),
-          primary = 0xFFD65A1F.toInt(),
-          onPrimary = 0xFFFFFFFF.toInt(),
-          primaryContainer = 0xFFFFDBC9.toInt(),
-          onPrimaryContainer = 0xFF3A1300.toInt(),
-          secondaryContainer = 0xFFD8D5CC.toInt(),
-          onSecondaryContainer = 0xFF2B2A27.toInt(),
-          onSurface = 0xFF1C1C1A.toInt(),
-          onSurfaceVariant = 0xFF5B5952.toInt(),
-          accent = 0xFFE85D1A.toInt(),
-          outline = 0xFFC5C1B7.toInt(),
-        )
-      }
-
       WidgetWorld.GLASS_BENTO -> WidgetPaletteArgb(
-        background = if (darkTheme) 0xCC161B24.toInt() else 0xCCF4F7FC.toInt(),
-        surfaceVariant = if (darkTheme) 0xAA242B38.toInt() else 0xAAE6ECF7.toInt(),
+        background = if (darkTheme) 0xCC181E28.toInt() else 0xCCF4F7FC.toInt(),
+        surfaceVariant = if (darkTheme) 0xAA262F3F.toInt() else 0xAAE6ECF7.toInt(),
         primary = dynamicScheme?.primary?.toArgb() ?: 0xFF5B8CFF.toInt(),
         onPrimary = dynamicScheme?.onPrimary?.toArgb() ?: 0xFFFFFFFF.toInt(),
         primaryContainer = dynamicScheme?.primaryContainer?.toArgb()
@@ -278,9 +198,7 @@ object WidgetPaletteResolver {
         outline = if (darkTheme) 0x44FFFFFF.toInt() else 0x5595A4BD.toInt(),
       )
 
-      WidgetWorld.MATERIAL_EXPRESSIVE,
-      WidgetWorld.PIXEL_AMBIENT,
-      WidgetWorld.CUSTOM_BLUEPRINT -> {
+      else -> {
         val scheme = dynamicScheme ?: if (darkTheme) TesseraDarkScheme else TesseraLightScheme
         WidgetPaletteArgb(
           background = scheme.surfaceContainer.toArgb(),
@@ -303,6 +221,233 @@ object WidgetPaletteResolver {
     return if (overrideColor != null) base.copy(accent = overrideColor, primary = overrideColor) else base
   }
 
+  fun resolvePreset(preset: WidgetColorPreset, darkTheme: Boolean): WidgetPaletteArgb = when (preset) {
+    WidgetColorPreset.SAGE_PINE -> if (darkTheme) {
+      WidgetPaletteArgb(
+        background = 0xFF15291E.toInt(),
+        surfaceVariant = 0xFF203D2D.toInt(),
+        primary = 0xFF8AD1AE.toInt(),
+        onPrimary = 0xFF0A2417.toInt(),
+        primaryContainer = 0xFF0F6E47.toInt(),
+        onPrimaryContainer = 0xFFC7F2DC.toInt(),
+        secondaryContainer = 0xFF264936.toInt(),
+        onSecondaryContainer = 0xFFD9F7E7.toInt(),
+        onSurface = 0xFFE6F9EF.toInt(),
+        onSurfaceVariant = 0xFFA2CCB5.toInt(),
+        accent = 0xFF23B574.toInt(),
+        outline = 0xFF345E47.toInt(),
+      )
+    } else {
+      WidgetPaletteArgb(
+        background = 0xFFC7F2DC.toInt(),
+        surfaceVariant = 0xFFAEE5C9.toInt(),
+        primary = 0xFF0F6E47.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFF8AD1AE.toInt(),
+        onPrimaryContainer = 0xFF0A2417.toInt(),
+        secondaryContainer = 0xFFDDF8EA.toInt(),
+        onSecondaryContainer = 0xFF12261C.toInt(),
+        onSurface = 0xFF12261C.toInt(),
+        onSurfaceVariant = 0xFF335945.toInt(),
+        accent = 0xFF0F6E47.toInt(),
+        outline = 0xFF7BBF9C.toInt(),
+      )
+    }
+
+    WidgetColorPreset.HONEY_ESPRESSO -> if (darkTheme) {
+      WidgetPaletteArgb(
+        background = 0xFF2B2210.toInt(),
+        surfaceVariant = 0xFF3D3118.toInt(),
+        primary = 0xFFF7C844.toInt(),
+        onPrimary = 0xFF2B2006.toInt(),
+        primaryContainer = 0xFF594314.toInt(),
+        onPrimaryContainer = 0xFFFFF0C9.toInt(),
+        secondaryContainer = 0xFF47391C.toInt(),
+        onSecondaryContainer = 0xFFF7E5B4.toInt(),
+        onSurface = 0xFFFFF4D6.toInt(),
+        onSurfaceVariant = 0xFFD6C28F.toInt(),
+        accent = 0xFFF2C94C.toInt(),
+        outline = 0xFF665126.toInt(),
+      )
+    } else {
+      WidgetPaletteArgb(
+        background = 0xFFFFF0C9.toInt(),
+        surfaceVariant = 0xFFFBE19E.toInt(),
+        primary = 0xFF594314.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFFF7C844.toInt(),
+        onPrimaryContainer = 0xFF2B2006.toInt(),
+        secondaryContainer = 0xFFFFF7E3.toInt(),
+        onSecondaryContainer = 0xFF3B2E12.toInt(),
+        onSurface = 0xFF2B2210.toInt(),
+        onSurfaceVariant = 0xFF6B582E.toInt(),
+        accent = 0xFFE6A817.toInt(),
+        outline = 0xFFE5C97B.toInt(),
+      )
+    }
+
+    WidgetColorPreset.PEACH_MAHOGANY -> if (darkTheme) {
+      WidgetPaletteArgb(
+        background = 0xFF3B1B0E.toInt(),
+        surfaceVariant = 0xFF4F2615.toInt(),
+        primary = 0xFFF9B996.toInt(),
+        onPrimary = 0xFF3B1707.toInt(),
+        primaryContainer = 0xFF6E3219.toInt(),
+        onPrimaryContainer = 0xFFFFE6D5.toInt(),
+        secondaryContainer = 0xFF5C2B17.toInt(),
+        onSecondaryContainer = 0xFFFFD8C2.toInt(),
+        onSurface = 0xFFFFEADF.toInt(),
+        onSurfaceVariant = 0xFFD9AD96.toInt(),
+        accent = 0xFFE07A2B.toInt(),
+        outline = 0xFF7A3E24.toInt(),
+      )
+    } else {
+      WidgetPaletteArgb(
+        background = 0xFFFFE6D5.toInt(),
+        surfaceVariant = 0xFFFCD2B6.toInt(),
+        primary = 0xFF6E3219.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFFF9B996.toInt(),
+        onPrimaryContainer = 0xFF3B1707.toInt(),
+        secondaryContainer = 0xFFFFF1E8.toInt(),
+        onSecondaryContainer = 0xFF4A2311.toInt(),
+        onSurface = 0xFF3B1B0E.toInt(),
+        onSurfaceVariant = 0xFF784630.toInt(),
+        accent = 0xFFE07A2B.toInt(),
+        outline = 0xFFEAB595.toInt(),
+      )
+    }
+
+    WidgetColorPreset.ROSE_BERRY -> if (darkTheme) {
+      WidgetPaletteArgb(
+        background = 0xFF381722.toInt(),
+        surfaceVariant = 0xFF4C2130.toInt(),
+        primary = 0xFFF79CB3.toInt(),
+        onPrimary = 0xFF3B0D1B.toInt(),
+        primaryContainer = 0xFF782C44.toInt(),
+        onPrimaryContainer = 0xFFFFD8E2.toInt(),
+        secondaryContainer = 0xFF5E2538.toInt(),
+        onSecondaryContainer = 0xFFFFDCE6.toInt(),
+        onSurface = 0xFFFFE6ED.toInt(),
+        onSurfaceVariant = 0xFFD9A6B5.toInt(),
+        accent = 0xFFF05A7E.toInt(),
+        outline = 0xFF7D3A50.toInt(),
+      )
+    } else {
+      WidgetPaletteArgb(
+        background = 0xFFFFD8E2.toInt(),
+        surfaceVariant = 0xFFFBBFD0.toInt(),
+        primary = 0xFF782C44.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFFF79CB3.toInt(),
+        onPrimaryContainer = 0xFF381722.toInt(),
+        secondaryContainer = 0xFFFFECF1.toInt(),
+        onSecondaryContainer = 0xFF4A1D2B.toInt(),
+        onSurface = 0xFF381722.toInt(),
+        onSurfaceVariant = 0xFF783D50.toInt(),
+        accent = 0xFFF05A7E.toInt(),
+        outline = 0xFFE8A4B6.toInt(),
+      )
+    }
+
+    WidgetColorPreset.LAVENDER_PLUM -> if (darkTheme) {
+      WidgetPaletteArgb(
+        background = 0xFF221A2B.toInt(),
+        surfaceVariant = 0xFF312540.toInt(),
+        primary = 0xFFD1B8FF.toInt(),
+        onPrimary = 0xFF26124A.toInt(),
+        primaryContainer = 0xFF4D356E.toInt(),
+        onPrimaryContainer = 0xFFEFE6FF.toInt(),
+        secondaryContainer = 0xFF3D2D54.toInt(),
+        onSecondaryContainer = 0xFFE7DBFF.toInt(),
+        onSurface = 0xFFF3ECFF.toInt(),
+        onSurfaceVariant = 0xFFC1B0D9.toInt(),
+        accent = 0xFFE87CE2.toInt(),
+        outline = 0xFF564073.toInt(),
+      )
+    } else {
+      WidgetPaletteArgb(
+        background = 0xFFEFE6FF.toInt(),
+        surfaceVariant = 0xFFE1D0FF.toInt(),
+        primary = 0xFF4D356E.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFFD1B8FF.toInt(),
+        onPrimaryContainer = 0xFF221A2B.toInt(),
+        secondaryContainer = 0xFFF7F2FF.toInt(),
+        onSecondaryContainer = 0xFF2A1F33.toInt(),
+        onSurface = 0xFF221A2B.toInt(),
+        onSurfaceVariant = 0xFF5C4B75.toInt(),
+        accent = 0xFFB55CE8.toInt(),
+        outline = 0xFFCBB2F5.toInt(),
+      )
+    }
+
+    WidgetColorPreset.SKY_NAVY -> if (darkTheme) {
+      WidgetPaletteArgb(
+        background = 0xFF121F33.toInt(),
+        surfaceVariant = 0xFF1B2E4B.toInt(),
+        primary = 0xFF99C2FF.toInt(),
+        onPrimary = 0xFF0A1D38.toInt(),
+        primaryContainer = 0xFF24477A.toInt(),
+        onPrimaryContainer = 0xFFDCEBFF.toInt(),
+        secondaryContainer = 0xFF1E375C.toInt(),
+        onSecondaryContainer = 0xFFD6E6FF.toInt(),
+        onSurface = 0xFFEAF2FF.toInt(),
+        onSurfaceVariant = 0xFF9FB8DE.toInt(),
+        accent = 0xFFF59E0B.toInt(),
+        outline = 0xFF334E78.toInt(),
+      )
+    } else {
+      WidgetPaletteArgb(
+        background = 0xFFDCEBFF.toInt(),
+        surfaceVariant = 0xFFC4DCFF.toInt(),
+        primary = 0xFF1E447A.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFF99C2FF.toInt(),
+        onPrimaryContainer = 0xFF121F33.toInt(),
+        secondaryContainer = 0xFFEEF5FF.toInt(),
+        onSecondaryContainer = 0xFF132238.toInt(),
+        onSurface = 0xFF121F33.toInt(),
+        onSurfaceVariant = 0xFF3E567A.toInt(),
+        accent = 0xFFF59E0B.toInt(),
+        outline = 0xFFA3C2F0.toInt(),
+      )
+    }
+
+    WidgetColorPreset.NOTHING_TRITONE,
+    WidgetColorPreset.DYNAMIC_MONET -> if (darkTheme) {
+      WidgetPaletteArgb(
+        background = 0xFF111214.toInt(),
+        surfaceVariant = 0xFF1D1F23.toInt(),
+        primary = 0xFFF5F6F8.toInt(),
+        onPrimary = 0xFF111214.toInt(),
+        primaryContainer = 0xFF26282E.toInt(),
+        onPrimaryContainer = 0xFFF5F6F8.toInt(),
+        secondaryContainer = 0xFF1F2126.toInt(),
+        onSecondaryContainer = 0xFFD6D8DE.toInt(),
+        onSurface = 0xFFF5F6F8.toInt(),
+        onSurfaceVariant = 0xFF9EA2AB.toInt(),
+        accent = 0xFFD71921.toInt(),
+        outline = 0xFF33363F.toInt(),
+      )
+    } else {
+      WidgetPaletteArgb(
+        background = 0xFFF5F6F8.toInt(),
+        surfaceVariant = 0xFFE6E7EB.toInt(),
+        primary = 0xFF111214.toInt(),
+        onPrimary = 0xFFFFFFFF.toInt(),
+        primaryContainer = 0xFFE2E4E9.toInt(),
+        onPrimaryContainer = 0xFF111214.toInt(),
+        secondaryContainer = 0xFFECEEF2.toInt(),
+        onSecondaryContainer = 0xFF2D2F36.toInt(),
+        onSurface = 0xFF111214.toInt(),
+        onSurfaceVariant = 0xFF5D6069.toInt(),
+        accent = 0xFFD71921.toInt(),
+        outline = 0xFFD0D3DC.toInt(),
+      )
+    }
+  }
+
   fun parseHexColorOrNull(hex: String): Int? = runCatching {
     val clean = hex.trim().removePrefix("#")
     when (clean.length) {
@@ -312,7 +457,20 @@ object WidgetPaletteResolver {
     }
   }.getOrNull()
 
-  fun loadDisplayTypeface(world: WidgetWorld, weight: Int = 600, roundness: Float = 50f): Typeface {
+  fun loadDotMatrixTypeface(context: Context): Typeface =
+    runCatching { context.resources.getFont(R.font.doto_variable) }.getOrNull()
+      ?: Typeface.MONOSPACE
+
+  fun loadDisplayTypeface(
+    world: WidgetWorld,
+    weight: Int = 600,
+    roundness: Float = 50f,
+    context: Context? = null,
+  ): Typeface {
+    if (world == WidgetWorld.NOTHING_DOT_MATRIX && context != null) {
+      val doto = loadDotMatrixTypeface(context)
+      return Typeface.create(doto, weight.coerceIn(100, 900), false)
+    }
     val base = when (world) {
       WidgetWorld.NOTHING_DOT_MATRIX -> Typeface.MONOSPACE
       WidgetWorld.MINIMAL_EDITORIAL -> Typeface.create("sans-serif-light", Typeface.NORMAL)

@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.archak.tessera.core.blueprint.WidgetBlueprint
+import com.archak.tessera.core.model.AppThemeMode
 import com.archak.tessera.core.model.FocusTimerState
 import com.archak.tessera.core.model.HabitItem
 import com.archak.tessera.core.model.StackConfig
@@ -19,6 +21,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
+
+@kotlinx.serialization.Serializable
+data class BackupBundle(
+  val customBlueprints: List<WidgetBlueprint> = emptyList(),
+  val stacks: List<StackConfig> = emptyList(),
+)
 
 private val Context.tesseraDataStore by preferencesDataStore(name = "tessera_prefs")
 
@@ -36,8 +44,20 @@ class TesseraRepository(
     val LAST_WEATHER_SYNC = longPreferencesKey("last_weather_sync_ms")
     val FOCUS_TIMER_JSON = stringPreferencesKey("focus_timer_json")
     val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
+    val THEME_MODE = stringPreferencesKey("app_theme_mode")
+    val FAVORITE_IDS = stringSetPreferencesKey("favorite_blueprint_ids")
     val REFRESH_INTERVAL_MIN = intPreferencesKey("refresh_interval_min")
     val LAST_PREVIEW_PUSH = longPreferencesKey("last_preview_push_ms")
+  }
+
+  val themeModeFlow: Flow<AppThemeMode> = context.tesseraDataStore.data.map { prefs ->
+    prefs[Keys.THEME_MODE]?.let { raw ->
+      runCatching { AppThemeMode.valueOf(raw) }.getOrNull()
+    } ?: AppThemeMode.SYSTEM
+  }
+
+  val favoritesFlow: Flow<Set<String>> = context.tesseraDataStore.data.map { prefs ->
+    prefs[Keys.FAVORITE_IDS] ?: setOf("pixel_at_a_glance_pro", "m3_expressive_cookie_clock")
   }
 
   val weatherFlow: Flow<WeatherSnapshot> = context.tesseraDataStore.data.map { prefs ->
@@ -123,6 +143,32 @@ class TesseraRepository(
 
   suspend fun setDynamicColor(enabled: Boolean) {
     context.tesseraDataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
+  }
+
+  suspend fun setThemeMode(mode: AppThemeMode) {
+    context.tesseraDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+  }
+
+  suspend fun toggleFavorite(blueprintId: String) {
+    context.tesseraDataStore.edit { prefs ->
+      val current = prefs[Keys.FAVORITE_IDS] ?: setOf("pixel_at_a_glance_pro", "m3_expressive_cookie_clock")
+      prefs[Keys.FAVORITE_IDS] = if (blueprintId in current) current - blueprintId else current + blueprintId
+    }
+  }
+
+  fun exportBackupJson(): String {
+    val payload = BackupBundle(
+      customBlueprints = db.getCustomBlueprints(),
+      stacks = db.getAllStackConfigs(),
+    )
+    return json.encodeToString(BackupBundle.serializer(), payload)
+  }
+
+  fun restoreBackupJson(rawJson: String): Result<Int> = runCatching {
+    val bundle = json.decodeFromString(BackupBundle.serializer(), rawJson)
+    bundle.customBlueprints.forEach { db.saveCustomBlueprint(it) }
+    bundle.stacks.forEach { db.saveStackConfig(it) }
+    bundle.customBlueprints.size + bundle.stacks.size
   }
 
   suspend fun shouldPushWidgetPreviews(): Boolean {

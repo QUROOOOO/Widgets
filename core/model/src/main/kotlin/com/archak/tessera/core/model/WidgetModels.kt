@@ -3,6 +3,13 @@ package com.archak.tessera.core.model
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class AppThemeMode(val label: String) {
+  SYSTEM("System"),
+  LIGHT("Light"),
+  DARK("Dark"),
+}
+
+@Serializable
 enum class WidgetWorld(val displayName: String, val tagline: String) {
   MATERIAL_EXPRESSIVE("M3 Expressive", "Organic shapes, spring motion, dynamic Monet"),
   PIXEL_AMBIENT("Pixel Ambient", "Scallop pills, high-contrast scrims, clean clarity"),

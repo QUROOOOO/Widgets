@@ -62,6 +62,18 @@ object GpuSurfaceRasterizer {
     cache.evictAll()
   }
 
+  fun peekCached(
+    blueprint: WidgetBlueprint,
+    instance: WidgetInstance,
+    data: WidgetRenderData,
+    palette: WidgetPaletteArgb,
+    widthPx: Int,
+    heightPx: Int,
+  ): Bitmap? {
+    val cacheKey = buildCacheKey(blueprint, instance, data, palette, widthPx, heightPx)
+    return cache.get(cacheKey)?.takeIf { !it.isRecycled }
+  }
+
   fun render(
     blueprint: WidgetBlueprint,
     instance: WidgetInstance,
@@ -70,11 +82,12 @@ object GpuSurfaceRasterizer {
     widthPx: Int,
     heightPx: Int,
     density: Float,
+    preferHardware: Boolean = true,
   ): Bitmap {
     val cacheKey = buildCacheKey(blueprint, instance, data, palette, widthPx, heightPx)
     cache.get(cacheKey)?.let { if (!it.isRecycled) return it }
 
-    val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    val bitmap = if (preferHardware && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       runCatching {
         renderHardware(blueprint, instance, data, palette, widthPx, heightPx, density)
       }.getOrElse {

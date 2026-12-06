@@ -17,6 +17,34 @@ data class RenderedWidgetBitmap(
 
 class HybridWidgetRenderer(private val context: Context) {
 
+  fun peekCachedPreview(
+    blueprint: WidgetBlueprint,
+    instance: WidgetInstance,
+    data: WidgetRenderData,
+    widthDp: Int,
+    heightDp: Int,
+  ): Bitmap? {
+    val dm = context.resources.displayMetrics
+    val density = dm.density.coerceAtLeast(1f)
+    val darkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+      Configuration.UI_MODE_NIGHT_YES
+    val palette = WidgetPaletteResolver.resolve(
+      context = context,
+      world = instance.world,
+      darkTheme = darkTheme,
+      useDynamicColor = instance.useDynamicColor,
+      accentOverrideHex = instance.accentOverrideHex,
+    )
+    val safeSize = BinderBudgetGuard.clampDimensions(
+      requestedWidthPx = (widthDp * density).roundToInt(),
+      requestedHeightPx = (heightDp * density).roundToInt(),
+      screenWidthPx = dm.widthPixels,
+      screenHeightPx = dm.heightPixels,
+      widgetCountInPayload = 1,
+    )
+    return GpuSurfaceRasterizer.peekCached(blueprint, instance, data, palette, safeSize.widthPx, safeSize.heightPx)
+  }
+
   fun renderBlueprintBitmap(
     blueprint: WidgetBlueprint,
     instance: WidgetInstance,
@@ -24,6 +52,7 @@ class HybridWidgetRenderer(private val context: Context) {
     widthDp: Int,
     heightDp: Int,
     widgetCountInPayload: Int = 1,
+    preferHardware: Boolean = true,
   ): RenderedWidgetBitmap {
     val dm = context.resources.displayMetrics
     val density = dm.density.coerceAtLeast(1f)
@@ -52,6 +81,7 @@ class HybridWidgetRenderer(private val context: Context) {
       widthPx = safeSize.widthPx,
       heightPx = safeSize.heightPx,
       density = effectiveDensity,
+      preferHardware = preferHardware,
     )
     return RenderedWidgetBitmap(bitmap, safeSize.widthPx, safeSize.heightPx)
   }

@@ -34,6 +34,7 @@ class HybridWidgetRenderer(private val context: Context) {
       darkTheme = darkTheme,
       useDynamicColor = instance.useDynamicColor,
       accentOverrideHex = instance.accentOverrideHex,
+      preset = instance.colorPreset,
     )
     val safeSize = BinderBudgetGuard.clampDimensions(
       requestedWidthPx = (widthDp * density).roundToInt(),
@@ -64,6 +65,7 @@ class HybridWidgetRenderer(private val context: Context) {
       darkTheme = darkTheme,
       useDynamicColor = instance.useDynamicColor,
       accentOverrideHex = instance.accentOverrideHex,
+      preset = instance.colorPreset,
     )
     val safeSize = BinderBudgetGuard.clampDimensions(
       requestedWidthPx = (widthDp * density).roundToInt(),

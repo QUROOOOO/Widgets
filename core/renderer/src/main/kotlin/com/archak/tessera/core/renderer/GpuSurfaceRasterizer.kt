@@ -182,7 +182,7 @@ object GpuSurfaceRasterizer {
     val shapeToUse = instance.shapeId
 
     val containerPath = if (blueprint.usePolygonContainer) {
-      ExpressiveShapeRegistry.androidPath(shapeToUse, width, height, inset = 2f * density)
+      ExpressiveShapeRegistry.androidPath(shapeToUse, width, height, inset = 2f * density, uniformAspect = true)
     } else {
       Path().apply {
         addRoundRect(RectF(0f, 0f, width, height), cornerPx, cornerPx, Path.Direction.CW)

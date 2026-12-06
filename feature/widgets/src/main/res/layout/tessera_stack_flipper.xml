@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/stack_root_flipper"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <AdapterViewFlipper
+        android:id="@+id/widget_adapter_flipper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="false"
+        android:loopViews="true" />
+
+    <!-- Left/Right 48dp+ edge tap zones for effortless stack flipping on any launcher -->
+    <FrameLayout
+        android:id="@+id/stack_prev_tap"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="?android:attr/selectableItemBackground" />
+
+    <FrameLayout
+        android:id="@+id/stack_next_tap"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:background="?android:attr/selectableItemBackground" />
+
+    <TextView
+        android:id="@+id/stack_page_indicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="6dp"
+        android:letterSpacing="0.18"
+        android:textColor="#CCFFFFFF"
+        android:textSize="10sp" />
+</FrameLayout>

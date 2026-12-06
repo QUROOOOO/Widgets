@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_content_desc">Tessera Widget</string>
+    <string name="stack_loading">Loading stack…</string>
+    <string name="widget_stack_desc">Samsung-style Universal Smart Stack (up to 7 mixed widgets)</string>
+    <string name="widget_ataglance_desc">Pixel At a Glance Pro with weather &amp; upcoming agenda</string>
+    <string name="widget_clock_desc">Material 3 Expressive &amp; Nothing Dot-Matrix Clocks</string>
+    <string name="widget_analog_desc">60fps Native Expressive Analog Clock (zero battery drain)</string>
+    <string name="widget_weather_desc">Atmosphere Weather, Hourly Spline, UV &amp; Air Quality</string>
+    <string name="widget_media_desc">Retro Vinyl &amp; Cassette Universal Media Player</string>
+    <string name="widget_battery_desc">Phone &amp; BLE Accessory Battery Hub</string>
+    <string name="widget_habits_desc">Interactive 7-Day Habit Streak &amp; Heatmap</string>
+    <string name="widget_agenda_desc">Calendar Agenda &amp; Sticky Quick Notes</string>
+    <string name="widget_screentime_desc">Digital Wellbeing Screen Time Bento</string>
+    <string name="widget_steps_desc">Daily Steps &amp; 7-Day Activity Burst</string>
+    <string name="widget_timer_desc">Pomodoro &amp; Deep Focus Countdown Pill</string>
+    <string name="widget_controls_desc">Quick Controls (Torch, Weather Sync &amp; Studio)</string>
+    <string name="widget_glance_desc">Native Jetpack Glance Material 3 Expressive Summary</string>
+</resources>

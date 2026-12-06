@@ -1,0 +1,112 @@
+package com.archak.tessera.feature.widgets
+
+import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.view.KeyEvent
+import com.archak.tessera.core.sensors.MediaBridgeService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class WidgetActionReceiver : BroadcastReceiver() {
+
+  override fun onReceive(context: Context, intent: Intent) {
+    val action = intent.action ?: return
+    val pendingResult = goAsync()
+
+    CoroutineScope(Dispatchers.IO).launch {
+      try {
+        val repo = WidgetServiceLocator.repository(context)
+        val agg = WidgetServiceLocator.aggregator(context)
+
+        when (action) {
+          ACTION_REFRESH_WEATHER -> WeatherSyncWorker.enqueueImmediate(context)
+          ACTION_MEDIA_PLAY_PAUSE -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+          ACTION_MEDIA_NEXT -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+          ACTION_MEDIA_PREV -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+          ACTION_TOGGLE_HABIT -> repo.toggleFirstHabit()
+          ACTION_TIMER_TOGGLE -> repo.toggleFocusTimer()
+          ACTION_TIMER_RESET -> repo.resetFocusTimer()
+          ACTION_TOGGLE_FLASHLIGHT -> agg.calendarAndTorchRepo.toggleTorch()
+          ACTION_STACK_NEXT, ACTION_STACK_PREV -> {
+            val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+              val stack = repo.getStack(appWidgetId) ?: UniversalStackProvider.defaultStack(appWidgetId)
+              if (stack.cards.isNotEmpty()) {
+                val delta = if (action == ACTION_STACK_NEXT) 1 else -1
+                val nextIdx = Math.floorMod(stack.activeIndex + delta, stack.cards.size)
+                repo.saveStack(stack.copy(activeIndex = nextIdx))
+              }
+            }
+          }
+          Intent.ACTION_USER_PRESENT,
+          Intent.ACTION_SCREEN_ON -> {
+            // Throttled: never trigger network directly on unlock unless stale
+            if (repo.isWeatherStale()) {
+              WeatherSyncWorker.enqueueImmediate(context)
+            }
+          }
+          Intent.ACTION_BOOT_COMPLETED,
+          Intent.ACTION_MY_PACKAGE_REPLACED -> {
+            WeatherSyncWorker.schedulePeriodic(context)
+          }
+        }
+        WidgetUpdateDispatcher.refreshAll(context)
+      } finally {
+        pendingResult.finish()
+      }
+    }
+  }
+
+  companion object {
+    const val ACTION_REFRESH_WEATHER = "com.archak.tessera.ACTION_REFRESH_WEATHER"
+    const val ACTION_MEDIA_PLAY_PAUSE = "com.archak.tessera.ACTION_MEDIA_PLAY_PAUSE"
+    const val ACTION_MEDIA_NEXT = "com.archak.tessera.ACTION_MEDIA_NEXT"
+    const val ACTION_MEDIA_PREV = "com.archak.tessera.ACTION_MEDIA_PREV"
+    const val ACTION_TOGGLE_HABIT = "com.archak.tessera.ACTION_TOGGLE_HABIT"
+    const val ACTION_TIMER_TOGGLE = "com.archak.tessera.ACTION_TIMER_TOGGLE"
+    const val ACTION_TIMER_RESET = "com.archak.tessera.ACTION_TIMER_RESET"
+    const val ACTION_TOGGLE_FLASHLIGHT = "com.archak.tessera.ACTION_TOGGLE_FLASHLIGHT"
+    const val ACTION_STACK_NEXT = "com.archak.tessera.ACTION_STACK_NEXT"
+    const val ACTION_STACK_PREV = "com.archak.tessera.ACTION_STACK_PREV"
+    const val ACTION_STACK_CARD_CLICK = "com.archak.tessera.ACTION_STACK_CARD_CLICK"
+  }
+}
+
+object WidgetUpdateDispatcher {
+
+  private val providers = listOf(
+    UniversalStackProvider::class.java,
+    AtAGlanceWidgetReceiver::class.java,
+    ClockWidgetReceiver::class.java,
+    AnalogExpressiveClockProvider::class.java,
+    WeatherWidgetReceiver::class.java,
+    MediaWidgetReceiver::class.java,
+    BatteryWidgetReceiver::class.java,
+    HabitsWidgetReceiver::class.java,
+    AgendaNotesWidgetReceiver::class.java,
+    ScreenTimeWidgetReceiver::class.java,
+    StepsWidgetReceiver::class.java,
+    FocusTimerWidgetReceiver::class.java,
+    QuickControlsWidgetReceiver::class.java,
+  )
+
+  fun refreshAll(context: Context) {
+    val appCtx = context.applicationContext
+    val mgr = AppWidgetManager.getInstance(appCtx)
+    for (cls in providers) {
+      val cn = ComponentName(appCtx, cls)
+      val ids = mgr.getAppWidgetIds(cn)
+      if (ids.isNotEmpty()) {
+        val intent = Intent(appCtx, cls).apply {
+          action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+          putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+        }
+        appCtx.sendBroadcast(intent)
+      }
+    }
+  }
+}

@@ -179,29 +179,42 @@ private class StackRemoteViewsFactory(
     val card = cards[position]
     val blueprint = BuiltInBlueprints.findById(card.blueprintId)
     val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
-    val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).takeIf { it > 0 } ?: 280
-    val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 } ?: 140
+    val sizes = WidgetSizeSpec.extractSizes(
+      options = options,
+      fallbackWidthDp = (blueprint.defaultSize.cols * 76f),
+      fallbackHeightDp = (blueprint.defaultSize.rows * 74f),
+    )
+    val sizeSpec = sizes.first()
     val data = runBlocking { WidgetServiceLocator.aggregator(context).collectSnapshot() }
-
-    val rendered = WidgetServiceLocator.renderer(context).renderBlueprintBitmap(
-      blueprint = blueprint,
-      instance = WidgetInstance(
-        appWidgetId = appWidgetId,
-        blueprintId = blueprint.id,
-        category = card.category,
-        world = card.world,
-        shapeId = blueprint.containerShape,
-      ),
+    val dark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+      android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val preset = NativeWidgetBuilder.defaultPresetForWorld(card.world)
+    val palette = com.archak.tessera.core.designsystem.WidgetPaletteResolver.resolve(
+      context = context,
+      world = card.world,
+      darkTheme = dark,
+      useDynamicColor = true,
+      accentOverrideHex = null,
+      preset = preset,
+    )
+    val instance = WidgetInstance(
+      appWidgetId = appWidgetId,
+      blueprintId = blueprint.id,
+      category = card.category,
+      world = card.world,
+      shapeId = blueprint.containerShape,
+      colorPreset = preset,
+    )
+    return NativeWidgetBuilder.buildSingleSize(
+      context = context,
+      appWidgetId = appWidgetId,
+      blueprintId = blueprint.id,
+      category = card.category,
+      instance = instance,
+      palette = palette,
+      sizeSpec = sizeSpec,
       data = data,
-      widthDp = widthDp,
-      heightDp = heightDp,
       widgetCountInPayload = cards.size.coerceAtLeast(1),
     )
-
-    return RemoteViews(context.packageName, R.layout.tessera_stack_item).apply {
-      setImageViewBitmap(R.id.stack_item_image, rendered.bitmap)
-      val fillIn = Intent().putExtra("card_index", position)
-      setOnClickFillInIntent(R.id.stack_item_root, fillIn)
-    }
   }
 }

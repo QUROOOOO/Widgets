@@ -72,51 +72,13 @@ abstract class TesseraBlueprintWidgetProvider : AppWidgetProvider() {
     appWidgetId: Int,
     options: Bundle,
     data: WidgetRenderData,
-  ): RemoteViews {
-    val repo = WidgetServiceLocator.repository(context)
-    val blueprint = BuiltInBlueprints.findById(
-      repo.getWidgetInstance(appWidgetId)?.blueprintId ?: defaultBlueprintId,
-    )
-    val instance = repo.getWidgetInstance(appWidgetId) ?: WidgetInstance(
-      appWidgetId = appWidgetId,
-      blueprintId = blueprint.id,
-      category = blueprint.category,
-      world = blueprint.world,
-      shapeId = blueprint.containerShape,
-    )
-
-    val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).takeIf { it > 0 }
-      ?: (blueprint.defaultSize.cols * 74)
-    val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 }
-      ?: (blueprint.defaultSize.rows * 74)
-
-    val rendered = WidgetServiceLocator.renderer(context).renderBlueprintBitmap(
-      blueprint = blueprint,
-      instance = instance,
-      data = data,
-      widthDp = widthDp,
-      heightDp = heightDp,
-    )
-
-    val rv = RemoteViews(context.packageName, R.layout.tessera_hybrid_widget)
-    rv.setImageViewBitmap(R.id.widget_canvas_image, rendered.bitmap)
-    rv.setViewOutlinePreferredRadiusDimen(R.id.widget_root, android.R.dimen.system_app_widget_background_radius)
-
-    val actions = collectTapActions(blueprint.id)
-    if (actions.size == 3) {
-      rv.setViewVisibility(R.id.widget_action_strip, View.VISIBLE)
-      rv.setOnClickPendingIntent(R.id.widget_action_left, buildActionPendingIntent(context, actions[0], appWidgetId * 10 + 1))
-      rv.setOnClickPendingIntent(R.id.widget_action_center, buildActionPendingIntent(context, actions[1], appWidgetId * 10 + 2))
-      rv.setOnClickPendingIntent(R.id.widget_action_right, buildActionPendingIntent(context, actions[2], appWidgetId * 10 + 3))
-    } else {
-      rv.setViewVisibility(R.id.widget_action_strip, View.GONE)
-      rv.setOnClickPendingIntent(
-        R.id.widget_primary_tap,
-        buildActionPendingIntent(context, actions.firstOrNull() ?: TapActionType.OPEN_STUDIO, appWidgetId * 10),
-      )
-    }
-    return rv
-  }
+  ): RemoteViews = NativeWidgetBuilder.buildResponsive(
+    context = context,
+    appWidgetId = appWidgetId,
+    defaultBlueprintId = defaultBlueprintId,
+    options = options,
+    data = data,
+  )
 
   private fun collectTapActions(blueprintId: String): List<TapActionType> = when (blueprintId) {
     "retro_media_deck" -> listOf(TapActionType.MEDIA_PREV, TapActionType.MEDIA_PLAY_PAUSE, TapActionType.MEDIA_NEXT)

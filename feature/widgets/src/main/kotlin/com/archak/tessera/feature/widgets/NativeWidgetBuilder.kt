@@ -36,7 +36,31 @@ object NativeWidgetBuilder {
     widgetCountInPayload: Int = 1,
   ): RemoteViews {
     val repo = WidgetServiceLocator.repository(context)
-    val instance = repo.getWidgetInstance(appWidgetId)
+    var instance = repo.getWidgetInstance(appWidgetId)
+    val defaultBp = BuiltInBlueprints.findById(defaultBlueprintId)
+    if (instance == null && appWidgetId != android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) {
+      val prefs = context.getSharedPreferences("tessera_pin_handoff", Context.MODE_PRIVATE)
+      val pendingBpId = prefs.getString("blueprint_${defaultBp.category.name}", null)
+      val pendingPresetName = prefs.getString("preset_${defaultBp.category.name}", null)
+      if (pendingBpId != null) {
+        val pendingBp = BuiltInBlueprints.findById(pendingBpId)
+        val pendingPreset = WidgetColorPreset.entries.firstOrNull { it.name == pendingPresetName }
+          ?: pendingBp.defaultColorPreset
+        instance = WidgetInstance(
+          appWidgetId = appWidgetId,
+          blueprintId = pendingBp.id,
+          category = pendingBp.category,
+          world = pendingBp.world,
+          shapeId = pendingBp.containerShape,
+          colorPreset = pendingPreset,
+        )
+        repo.saveWidgetInstance(instance)
+        prefs.edit()
+          .remove("blueprint_${defaultBp.category.name}")
+          .remove("preset_${defaultBp.category.name}")
+          .apply()
+      }
+    }
     val blueprint = BuiltInBlueprints.findById(instance?.blueprintId ?: defaultBlueprintId)
     val effectiveInstance = instance ?: WidgetInstance(
       appWidgetId = appWidgetId,
@@ -44,7 +68,7 @@ object NativeWidgetBuilder {
       category = blueprint.category,
       world = blueprint.world,
       shapeId = blueprint.containerShape,
-      colorPreset = defaultPresetForWorld(blueprint.world),
+      colorPreset = blueprint.defaultColorPreset,
     )
 
     val sizes = WidgetSizeSpec.extractSizes(

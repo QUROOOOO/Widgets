@@ -65,6 +65,7 @@ fun BlueprintPreviewSurface(
   backdrop: WallpaperBackdrop = WallpaperBackdrop.AUTO,
   modifier: Modifier = Modifier,
   maxPreviewHeightDp: Int = 168,
+  showBackdrop: Boolean = true,
 ) {
   val context = LocalContext.current
   val isDark = isSystemInDarkTheme()
@@ -113,13 +114,21 @@ fun BlueprintPreviewSurface(
 
   val previewHeight = heightDp.dp.coerceAtMost(maxPreviewHeightDp.dp)
 
-  Box(
-    modifier = modifier
+  val containerModifier = if (showBackdrop) {
+    modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(20.dp))
       .background(bgBrush)
       .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-      .padding(14.dp),
+      .padding(14.dp)
+  } else {
+    modifier
+      .fillMaxWidth()
+      .padding(vertical = 4.dp)
+  }
+
+  Box(
+    modifier = containerModifier,
     contentAlignment = Alignment.Center,
   ) {
     val bmp = bitmap
@@ -139,14 +148,30 @@ fun BlueprintPreviewSurface(
           .fillMaxWidth()
           .height(previewHeight)
           .clip(RoundedCornerShape(16.dp))
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f)),
+          .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.25f)),
       )
     }
   }
 }
 
 object WidgetPinHelper {
-  fun requestPin(context: Context, category: WidgetCategory): Boolean {
+  fun requestPin(
+    context: Context,
+    category: WidgetCategory,
+    blueprintId: String? = null,
+    colorPresetName: String? = null,
+  ): Boolean {
+    if (blueprintId != null) {
+      val prefs = context.getSharedPreferences("tessera_pin_handoff", Context.MODE_PRIVATE)
+      prefs.edit()
+        .putString("blueprint_${category.name}", blueprintId)
+        .apply {
+          if (colorPresetName != null) {
+            putString("preset_${category.name}", colorPresetName)
+          }
+        }
+        .apply()
+    }
     val mgr = AppWidgetManager.getInstance(context)
     if (!mgr.isRequestPinAppWidgetSupported) return false
     val receiverCls = when (category) {

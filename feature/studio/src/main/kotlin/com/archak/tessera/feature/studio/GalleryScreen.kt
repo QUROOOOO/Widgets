@@ -327,9 +327,8 @@ fun GalleryScreen(
       items(
         items = filteredBlueprints,
         key = { it.id },
-        contentType = { "widget_card" },
+        contentType = { "widget_design" },
       ) { bp ->
-        val isFav = bp.id in favoriteIds
         val previewInstance = remember(bp) {
           WidgetInstance(
             appWidgetId = -1,
@@ -340,92 +339,22 @@ fun GalleryScreen(
             colorPreset = bp.defaultColorPreset,
           )
         }
-        val favScale by animateFloatAsState(
-          targetValue = if (isFav) 1.15f else 1f,
-          animationSpec = M3ExpressiveMotion.fastSpatial(),
-          label = "favHeartScale",
-        )
 
-        OutlinedCard(
-          colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-          ),
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-          shape = RoundedCornerShape(24.dp),
+        // Pure widget design only — tap to open options, color harmonies, size & pin
+        Box(
           modifier = Modifier
             .fillMaxWidth()
-            .expressiveBounceClick(pressedScale = 0.98f) {
+            .expressiveBounceClick(pressedScale = 0.96f) {
               detailBlueprint = bp
             },
+          contentAlignment = Alignment.Center,
         ) {
-          Column(
-            modifier = Modifier.padding(MdSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = bp.title,
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.SemiBold,
-                )
-                Row(
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Surface(
-                    color = Color(bp.defaultColorPreset.containerHex).copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(50),
-                  ) {
-                    Row(
-                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                      horizontalArrangement = Arrangement.spacedBy(5.dp),
-                      verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                      Box(
-                        modifier = Modifier
-                          .size(8.dp)
-                          .clip(CircleShape)
-                          .background(Color(bp.defaultColorPreset.accentHex)),
-                      )
-                      Text(
-                        text = bp.defaultColorPreset.displayName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(bp.defaultColorPreset.previewHex),
-                      )
-                    }
-                  }
-                  Text(
-                    text = bp.defaultSize.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-              }
-
-              IconButton(onClick = { onToggleFavorite(bp.id) }) {
-                Icon(
-                  imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                  contentDescription = if (isFav) "Remove from favorites" else "Save to favorites",
-                  tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.graphicsLayer {
-                    scaleX = favScale
-                    scaleY = favScale
-                  },
-                )
-              }
-            }
-
-            BlueprintPreviewSurface(
-              blueprint = bp,
-              instance = previewInstance,
-              renderData = renderData,
-            )
-          }
+          BlueprintPreviewSurface(
+            blueprint = bp,
+            instance = previewInstance,
+            renderData = renderData,
+            showBackdrop = false,
+          )
         }
       }
     }
@@ -465,7 +394,35 @@ fun GalleryScreen(
           .padding(bottom = MdSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
       ) {
-        Text(bp.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        val isFav = bp.id in favoriteIds
+        val favScale by animateFloatAsState(
+          targetValue = if (isFav) 1.15f else 1f,
+          animationSpec = M3ExpressiveMotion.fastSpatial(),
+          label = "sheetFavHeartScale",
+        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            bp.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+          )
+          IconButton(onClick = { onToggleFavorite(bp.id) }) {
+            Icon(
+              imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+              contentDescription = if (isFav) "Remove from favorites" else "Save to favorites",
+              tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.graphicsLayer {
+                scaleX = favScale
+                scaleY = favScale
+              },
+            )
+          }
+        }
         Text(bp.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         BlueprintPreviewSurface(
@@ -538,7 +495,12 @@ fun GalleryScreen(
           }
           Button(
             onClick = {
-              val ok = WidgetPinHelper.requestPin(context, bp.category)
+              val ok = WidgetPinHelper.requestPin(
+                context = context,
+                category = bp.category,
+                blueprintId = sizedBp.id,
+                colorPresetName = chosenPreset.name,
+              )
               detailBlueprint = null
               onPinMessage(
                 if (ok) "Pin prompt sent for ${bp.title}"

@@ -17,7 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.archak.tessera.core.model.WidgetColorPreset
 import com.archak.tessera.core.model.WidgetWorld
 
@@ -79,6 +84,52 @@ val TesseraShapes = Shapes(
   extraLarge = RoundedCornerShape(28.dp),
 )
 
+val TesseraBrandFontFamily = FontFamily(
+  Font(R.font.pixel_wide_display, FontWeight.ExtraBold),
+)
+
+val TesseraExpandedFontFamily = FontFamily(
+  Font(R.font.archivo_expanded_bold, FontWeight.ExtraBold),
+)
+
+val TesseraDotMatrixFontFamily = FontFamily(
+  Font(R.font.doto_variable, FontWeight.Bold),
+)
+
+val TesseraExpressiveTypography = Typography(
+  displaySmall = TextStyle(
+    fontFamily = TesseraBrandFontFamily,
+    fontWeight = FontWeight.ExtraBold,
+    fontSize = 30.sp,
+    lineHeight = 36.sp,
+    letterSpacing = (-0.5).sp,
+  ),
+  headlineSmall = TextStyle(
+    fontFamily = TesseraExpandedFontFamily,
+    fontWeight = FontWeight.ExtraBold,
+    fontSize = 22.sp,
+    lineHeight = 28.sp,
+  ),
+  titleLarge = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.Bold,
+    fontSize = 20.sp,
+    lineHeight = 26.sp,
+  ),
+  titleMedium = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 16.sp,
+    lineHeight = 22.sp,
+  ),
+  labelLarge = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
+  ),
+)
+
 @Composable
 fun TesseraTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
@@ -97,7 +148,7 @@ fun TesseraTheme(
   MaterialTheme(
     colorScheme = colorScheme,
     shapes = TesseraShapes,
-    typography = Typography(),
+    typography = TesseraExpressiveTypography,
     content = content,
   )
 }

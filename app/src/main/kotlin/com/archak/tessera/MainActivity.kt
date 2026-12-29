@@ -144,42 +144,48 @@ fun TesseraAppShell(
   ) {
     Scaffold(
       topBar = {
-        TopAppBar(
-          title = {
-            Text(
-              text = if (showSettings) "Settings & Sensors" else "Tessera",
-              fontWeight = FontWeight.Bold,
-            )
-          },
-          navigationIcon = {
-            if (showSettings) {
-              IconButton(onClick = { showSettings = false }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+        if (showSettings || destination != TesseraDestination.EXPLORE) {
+          TopAppBar(
+            title = {
+              Text(
+                text = when {
+                  showSettings -> "Settings & Sensors"
+                  destination == TesseraDestination.STACKS -> "Stacks"
+                  else -> "Studio"
+                },
+                fontWeight = FontWeight.Bold,
+              )
+            },
+            navigationIcon = {
+              if (showSettings) {
+                IconButton(onClick = { showSettings = false }) {
+                  Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
               }
-            }
-          },
-          actions = {
-            if (!showSettings) {
-              val currentlyDark = when (themeMode) {
-                AppThemeMode.DARK -> true
-                AppThemeMode.LIGHT -> false
-                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+            },
+            actions = {
+              if (!showSettings) {
+                val currentlyDark = when (themeMode) {
+                  AppThemeMode.DARK -> true
+                  AppThemeMode.LIGHT -> false
+                  AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                }
+                IconButton(onClick = {
+                  val nextMode = if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
+                  scope.launch { repo.setThemeMode(nextMode) }
+                }) {
+                  Icon(
+                    imageVector = if (currentlyDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = "Toggle Light/Dark theme",
+                  )
+                }
+                IconButton(onClick = { showSettings = true }) {
+                  Icon(Icons.Rounded.Settings, contentDescription = "Settings & Sensors")
+                }
               }
-              IconButton(onClick = {
-                val nextMode = if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
-                scope.launch { repo.setThemeMode(nextMode) }
-              }) {
-                Icon(
-                  imageVector = if (currentlyDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                  contentDescription = "Toggle Light/Dark theme",
-                )
-              }
-              IconButton(onClick = { showSettings = true }) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings & Sensors")
-              }
-            }
-          },
-        )
+            },
+          )
+        }
       },
       snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
@@ -215,6 +221,9 @@ fun TesseraAppShell(
                   destination = TesseraDestination.STUDIO
                 },
                 onPinMessage = showMessage,
+                onOpenSettings = { showSettings = true },
+                themeMode = themeMode,
+                onThemeModeChange = { m -> scope.launch { repo.setThemeMode(m) } },
               )
 
               TesseraDestination.STACKS -> StackBuilderScreen(

@@ -23,11 +23,14 @@ class HybridWidgetRenderer(private val context: Context) {
     data: WidgetRenderData,
     widthDp: Int,
     heightDp: Int,
+    darkThemeOverride: Boolean? = null,
   ): Bitmap? {
     val dm = context.resources.displayMetrics
     val density = dm.density.coerceAtLeast(1f)
-    val darkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
+    val darkTheme = darkThemeOverride ?: (
+      (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+      )
     val palette = WidgetPaletteResolver.resolve(
       context = context,
       world = instance.world,
@@ -54,11 +57,14 @@ class HybridWidgetRenderer(private val context: Context) {
     heightDp: Int,
     widgetCountInPayload: Int = 1,
     preferHardware: Boolean = true,
+    darkThemeOverride: Boolean? = null,
   ): RenderedWidgetBitmap {
     val dm = context.resources.displayMetrics
     val density = dm.density.coerceAtLeast(1f)
-    val darkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
+    val darkTheme = darkThemeOverride ?: (
+      (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+      )
     val palette = WidgetPaletteResolver.resolve(
       context = context,
       world = instance.world,

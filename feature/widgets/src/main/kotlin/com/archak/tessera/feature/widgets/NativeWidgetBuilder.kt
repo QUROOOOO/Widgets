@@ -21,6 +21,8 @@ import com.archak.tessera.core.model.WidgetWorld
 import com.archak.tessera.core.renderer.PixelClockFace
 import com.archak.tessera.core.renderer.SignatureWidgetArt
 import com.archak.tessera.core.renderer.WidgetVectorArtFactory
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -82,8 +84,14 @@ object NativeWidgetBuilder {
       fallbackHeightDp = WidgetSizeSpec.cellHeightDp(blueprint.defaultSize.rows),
     )
 
-    val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
+    val themeMode = runBlocking { repo.themeModeFlow.first() }
+    val dark = when (themeMode) {
+      com.archak.tessera.core.model.AppThemeMode.DARK -> true
+      com.archak.tessera.core.model.AppThemeMode.LIGHT -> false
+      com.archak.tessera.core.model.AppThemeMode.SYSTEM ->
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+          Configuration.UI_MODE_NIGHT_YES
+    }
     val palette = WidgetPaletteResolver.resolve(
       context = context,
       world = effectiveInstance.world,
@@ -192,7 +200,7 @@ object NativeWidgetBuilder {
       )
       "nothing_hour_fill_clock" -> artCard(
         context, appWidgetId, palette,
-        SignatureWidgetArt.drawHourFill60DotTile(wideW, wideH, min),
+        SignatureWidgetArt.drawHourFill60DotTile(wideW, wideH, min, palette),
         String.format(Locale.US, "%02d:%02d  ·  %d/60m", h24, min, min), TapActionType.OPEN_ALARM, transparentBg = false,
       )
       "m3_overlap_clock" -> artCard(

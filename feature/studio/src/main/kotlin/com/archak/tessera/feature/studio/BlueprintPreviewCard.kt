@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.archak.tessera.core.blueprint.WidgetBlueprint
+import com.archak.tessera.core.designsystem.LocalTesseraDarkTheme
 import com.archak.tessera.core.designsystem.M3ExpressiveMotion
 import com.archak.tessera.core.designsystem.WidgetPaletteResolver
 import com.archak.tessera.core.model.WidgetCategory
@@ -75,13 +76,13 @@ fun BlueprintPreviewSurface(
   showBackdrop: Boolean = true,
 ) {
   val context = LocalContext.current
-  val isDark = isSystemInDarkTheme()
+  val isDark = LocalTesseraDarkTheme.current
   val renderer = remember(context) { HybridWidgetRenderer(context) }
   val widthDp = (blueprint.defaultSize.cols * 76).coerceIn(156, 320)
   val heightDp = (blueprint.defaultSize.rows * 74).coerceIn(78, 192)
 
-  val initialCached = remember(blueprint, instance, renderData, widthDp, heightDp) {
-    renderer.peekCachedPreview(blueprint, instance, renderData, widthDp, heightDp)
+  val initialCached = remember(blueprint, instance, renderData, widthDp, heightDp, isDark) {
+    renderer.peekCachedPreview(blueprint, instance, renderData, widthDp, heightDp, darkThemeOverride = isDark)
   }
 
   val bitmap by produceState<Bitmap?>(
@@ -106,6 +107,7 @@ fun BlueprintPreviewSurface(
           widthDp = widthDp,
           heightDp = heightDp,
           preferHardware = false,
+          darkThemeOverride = isDark,
         ).bitmap
     }
   }
@@ -192,7 +194,7 @@ private fun renderSignaturePreviewOrNull(
     "pixel_cutout_clock" -> SignatureWidgetArt.drawPixelAnalogClock(sq, h24, min, sec, dayShort, PixelClockFace.CUTOUT, palette)
     "pixel_date_hub_clock" -> SignatureWidgetArt.drawPixelAnalogClock(sq, h24, min, sec, dayShort, PixelClockFace.DATE_HUB, palette)
     "nothing_60dot_analog" -> SignatureWidgetArt.drawNothing60DotAnalogClock(sq, h24, min, sec, palette)
-    "nothing_hour_fill_clock" -> SignatureWidgetArt.drawHourFill60DotTile(w, h, min)
+    "nothing_hour_fill_clock" -> SignatureWidgetArt.drawHourFill60DotTile(w, h, min, palette)
     "m3_overlap_clock" -> SignatureWidgetArt.drawOverlapClock(w, h, String.format(Locale.US, "%02d", h24), String.format(Locale.US, "%02d", min), palette)
     "m3_hour_petal_clock" -> SignatureWidgetArt.drawHourPetalClock(sq, h12, min, palette)
     "nothing_pip_tank_battery" -> SignatureWidgetArt.drawPipTankBattery(sq, data.battery.phonePercent, palette)

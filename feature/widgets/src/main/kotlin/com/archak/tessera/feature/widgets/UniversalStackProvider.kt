@@ -20,6 +20,7 @@ import com.archak.tessera.core.model.WidgetWorld
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -197,8 +198,14 @@ private class StackRemoteViewsFactory(
     )
     val sizeSpec = sizes.first()
     val data = runBlocking { WidgetServiceLocator.aggregator(context).collectSnapshot() }
-    val dark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-      android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val themeMode = runBlocking { repo.themeModeFlow.first() }
+    val dark = when (themeMode) {
+      com.archak.tessera.core.model.AppThemeMode.DARK -> true
+      com.archak.tessera.core.model.AppThemeMode.LIGHT -> false
+      com.archak.tessera.core.model.AppThemeMode.SYSTEM ->
+        (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+          android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
     val preset = card.colorPreset
     val palette = com.archak.tessera.core.designsystem.WidgetPaletteResolver.resolve(
       context = context,

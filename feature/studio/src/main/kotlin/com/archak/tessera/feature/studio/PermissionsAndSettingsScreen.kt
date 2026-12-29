@@ -4,7 +4,14 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.alpha
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
@@ -109,13 +116,31 @@ fun PermissionsAndSettingsScreen(
 
   var cityQuery by remember { mutableStateOf("") }
   var cityResults by remember { mutableStateOf<List<GeocodingCity>>(emptyList()) }
+  var refreshTick by remember { mutableIntStateOf(0) }
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+    val obs = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) refreshTick++
+    }
+    lifecycleOwner.lifecycle.addObserver(obs)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+  }
 
-  val mediaGranted = MediaBridgeService.hasNotificationListenerAccess(context)
-  val usageGranted = remember { ScreenTimeAndStepsRepository(context) }.hasUsageAccess()
-  val stepsGranted = remember { ScreenTimeAndStepsRepository(context) }.hasActivityRecognitionPermission()
-  val calendarGranted = remember { CalendarAndTorchRepository(context) }.hasCalendarPermission()
-  val bleGranted = remember { BatteryAndBleRepository(context) }.hasBluetoothPermission()
-  val dndGranted = remember(context) {
+  val openAppPermissionSettings = {
+    context.startActivity(
+      Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      },
+    )
+  }
+
+  val mediaGranted = remember(refreshTick) { MediaBridgeService.hasNotificationListenerAccess(context) }
+  val usageGranted = remember(refreshTick) { ScreenTimeAndStepsRepository(context).hasUsageAccess() }
+  val stepsGranted = remember(refreshTick) { ScreenTimeAndStepsRepository(context).hasActivityRecognitionPermission() }
+  val calendarGranted = remember(refreshTick) { CalendarAndTorchRepository(context).hasCalendarPermission() }
+  val bleGranted = remember(refreshTick) { BatteryAndBleRepository(context).hasBluetoothPermission() }
+  val dndGranted = remember(refreshTick) {
     (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
       ?.isNotificationPolicyAccessGranted == true
   }
@@ -123,14 +148,16 @@ fun PermissionsAndSettingsScreen(
   val runtimePermLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestMultiplePermissions(),
   ) { results ->
+    refreshTick++
     val anyGranted = results.values.any { it }
     onStatusMessage(if (anyGranted) "Permissions updated" else "Permission denied — widgets stay safe")
   }
 
+  // Disabled permissions first, Enabled permissions moved cleanly to the bottom
   val permissions = listOf(
     PermissionEntry(
       title = "Media & Music",
-      subtitle = if (mediaGranted) "Live track info enabled" else "Allow notification access",
+      subtitle = if (mediaGranted) "Enabled · Tap to manage or turn off" else "Allow notification access",
       icon = Icons.Rounded.MusicNote,
       containerTint = MaterialTheme.colorScheme.primaryContainer,
       iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -141,7 +168,7 @@ fun PermissionsAndSettingsScreen(
     ),
     PermissionEntry(
       title = "Screen Time",
-      subtitle = if (usageGranted) "Daily usage & unlocks active" else "Allow usage access",
+      subtitle = if (usageGranted) "Enabled · Tap to manage or turn off" else "Allow usage access",
       icon = Icons.Rounded.BarChart,
       containerTint = MaterialTheme.colorScheme.tertiaryContainer,
       iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -152,34 +179,43 @@ fun PermissionsAndSettingsScreen(
     ),
     PermissionEntry(
       title = "Steps & Activity",
-      subtitle = if (stepsGranted) "Step counter connected" else "Allow activity recognition",
+      subtitle = if (stepsGranted) "Enabled · Tap to manage or turn off" else "Allow activity recognition",
       icon = Icons.Rounded.DirectionsWalk,
       containerTint = MaterialTheme.colorScheme.secondaryContainer,
       iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
       granted = stepsGranted,
-      onClick = { runtimePermLauncher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION)) },
+      onClick = {
+        if (stepsGranted) openAppPermissionSettings()
+        else runtimePermLauncher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
+      },
     ),
     PermissionEntry(
       title = "Calendar Events",
-      subtitle = if (calendarGranted) "Syncing upcoming events" else "Allow calendar access",
+      subtitle = if (calendarGranted) "Enabled · Tap to manage or turn off" else "Allow calendar access",
       icon = Icons.Rounded.CalendarMonth,
       containerTint = MaterialTheme.colorScheme.primaryContainer,
       iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
       granted = calendarGranted,
-      onClick = { runtimePermLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR)) },
+      onClick = {
+        if (calendarGranted) openAppPermissionSettings()
+        else runtimePermLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR))
+      },
     ),
     PermissionEntry(
       title = "Bluetooth Battery",
-      subtitle = if (bleGranted) "Accessory levels enabled" else "Allow nearby devices",
+      subtitle = if (bleGranted) "Enabled · Tap to manage or turn off" else "Allow nearby devices",
       icon = Icons.Rounded.Bluetooth,
       containerTint = MaterialTheme.colorScheme.secondaryContainer,
       iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
       granted = bleGranted,
-      onClick = { runtimePermLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT)) },
+      onClick = {
+        if (bleGranted) openAppPermissionSettings()
+        else runtimePermLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
+      },
     ),
     PermissionEntry(
       title = "DND & Ringer",
-      subtitle = if (dndGranted) "1-tap toggle enabled" else "Allow Do Not Disturb access",
+      subtitle = if (dndGranted) "Enabled · Tap to manage or turn off" else "Allow Do Not Disturb access",
       icon = Icons.Rounded.DoNotDisturbOn,
       containerTint = MaterialTheme.colorScheme.tertiaryContainer,
       iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -188,7 +224,7 @@ fun PermissionsAndSettingsScreen(
         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       },
     ),
-  )
+  ).sortedBy { if (it.granted) 1 else 0 }
 
   LazyColumn(
     modifier = modifier
@@ -381,10 +417,11 @@ fun PermissionsAndSettingsScreen(
             else -> RoundedCornerShape(6.dp)
           }
           Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = if (entry.granted) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
             shape = shape,
             modifier = Modifier
               .fillMaxWidth()
+              .alpha(if (entry.granted) 0.62f else 1f)
               .expressiveBounceClick(pressedScale = 0.98f) { entry.onClick() },
           ) {
             Row(
@@ -396,24 +433,33 @@ fun PermissionsAndSettingsScreen(
             ) {
               TonalIconBadge(
                 icon = entry.icon,
-                bg = entry.containerTint,
-                tint = entry.iconTint,
+                bg = if (entry.granted) MaterialTheme.colorScheme.surfaceContainerHighest else entry.containerTint,
+                tint = if (entry.granted) MaterialTheme.colorScheme.onSurfaceVariant else entry.iconTint,
               )
               Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(entry.title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                  entry.title,
+                  style = MaterialTheme.typography.titleMedium,
+                  color = if (entry.granted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
                 Text(
                   text = entry.subtitle,
                   style = MaterialTheme.typography.bodySmall,
-                  color = if (entry.granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
               if (entry.granted) {
-                Icon(
-                  Icons.Rounded.CheckCircle,
-                  contentDescription = "Connected",
-                  tint = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.size(22.dp),
-                )
+                Surface(
+                  color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                  shape = RoundedCornerShape(50),
+                ) {
+                  Text(
+                    text = "Enabled",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                  )
+                }
               } else {
                 Icon(
                   Icons.Rounded.ChevronRight,

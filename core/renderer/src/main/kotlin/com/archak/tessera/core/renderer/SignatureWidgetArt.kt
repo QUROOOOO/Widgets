@@ -239,7 +239,12 @@ object SignatureWidgetArt {
     return bmp
   }
 
-  fun drawHourFill60DotTile(widthPx: Int, heightPx: Int, minute: Int): Bitmap {
+  fun drawHourFill60DotTile(
+    widthPx: Int,
+    heightPx: Int,
+    minute: Int,
+    palette: WidgetPaletteArgb,
+  ): Bitmap {
     val w = widthPx.coerceIn(80, 800)
     val h = heightPx.coerceIn(60, 600)
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -253,7 +258,8 @@ object SignatureWidgetArt {
     var idx = 0
     for (r in 0 until rows) {
       for (c in 0 until cols) {
-        paint.color = if (idx < minute) NOTHING_RED else 0x55FFFFFF
+        paint.color = if (idx < minute) NOTHING_RED else palette.onSurfaceVariant
+        paint.alpha = if (idx < minute) 255 else 95
         canvas.drawCircle((c + 1f) * gapX, (r + 1f) * gapY, dotR, paint)
         idx++
       }

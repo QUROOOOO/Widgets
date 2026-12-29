@@ -220,8 +220,23 @@ fun TesseraAppShell(
               TesseraDestination.STACKS -> StackBuilderScreen(
                 stacks = stacks,
                 renderData = renderData,
+                customBlueprints = customBlueprints,
                 onSaveStack = { updated ->
                   repo.saveStack(updated)
+                  // Also sync cards & mode to template (0) and every live pinned stack widget
+                  val template = updated.copy(appWidgetId = 0)
+                  repo.saveStack(template)
+                  repo.getAllStacks()
+                    .filter { it.appWidgetId != 0 && it.appWidgetId != updated.appWidgetId }
+                    .forEach { live ->
+                      repo.saveStack(
+                        live.copy(
+                          cards = updated.cards,
+                          mode = updated.mode,
+                          smartContextEnabled = updated.smartContextEnabled,
+                        ),
+                      )
+                    }
                   stacks = repo.getAllStacks()
                   WidgetUpdateDispatcher.refreshAll(context)
                 },
@@ -234,6 +249,7 @@ fun TesseraAppShell(
                 onSaveBlueprint = { saved ->
                   repo.saveCustomBlueprint(saved)
                   customBlueprints = repo.getCustomBlueprints()
+                  WidgetUpdateDispatcher.refreshAll(context)
                 },
                 onStatusMessage = showMessage,
               )

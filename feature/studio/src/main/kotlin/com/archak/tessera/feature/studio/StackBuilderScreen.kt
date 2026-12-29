@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.archak.tessera.core.blueprint.BuiltInBlueprints
+import com.archak.tessera.core.blueprint.WidgetBlueprint
 import com.archak.tessera.core.designsystem.M3ExpressiveMotion
 import com.archak.tessera.core.designsystem.MdSpacing
 import com.archak.tessera.core.model.SmartContextRule
@@ -59,6 +60,7 @@ import com.archak.tessera.core.model.StackCardConfig
 import com.archak.tessera.core.model.StackConfig
 import com.archak.tessera.core.model.StackMode
 import com.archak.tessera.core.model.WidgetCategory
+import com.archak.tessera.core.model.WidgetColorPreset
 import com.archak.tessera.core.model.WidgetInstance
 import com.archak.tessera.core.model.WidgetRenderData
 import com.archak.tessera.feature.widgets.UniversalStackProvider
@@ -69,11 +71,13 @@ fun StackBuilderScreen(
   renderData: WidgetRenderData,
   onSaveStack: (StackConfig) -> Unit,
   onStatusMessage: (String) -> Unit,
+  customBlueprints: List<WidgetBlueprint> = emptyList(),
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val allBlueprints = remember(customBlueprints) { customBlueprints + BuiltInBlueprints.all }
   var editingStack by remember(stacks) {
-    mutableStateOf(stacks.firstOrNull() ?: UniversalStackProvider.defaultStack(0))
+    mutableStateOf(stacks.firstOrNull { it.appWidgetId == 0 } ?: stacks.firstOrNull() ?: UniversalStackProvider.defaultStack(0))
   }
   var showAddCardDialog by remember { mutableStateOf(false) }
 
@@ -107,14 +111,17 @@ fun StackBuilderScreen(
             modifier = Modifier.fillMaxWidth(),
           ) { page ->
             val card = editingStack.cards[page]
-            val bp = remember(card.blueprintId) { BuiltInBlueprints.findById(card.blueprintId) }
-            val instance = remember(editingStack.appWidgetId, bp) {
+            val bp = remember(card.blueprintId, allBlueprints) {
+              allBlueprints.firstOrNull { it.id == card.blueprintId } ?: BuiltInBlueprints.findById(card.blueprintId)
+            }
+            val instance = remember(editingStack.appWidgetId, bp, card.colorPreset) {
               WidgetInstance(
                 appWidgetId = editingStack.appWidgetId,
                 blueprintId = bp.id,
                 category = bp.category,
                 world = bp.world,
                 shapeId = bp.containerShape,
+                colorPreset = card.colorPreset,
               )
             }
             BlueprintPreviewSurface(
@@ -246,13 +253,38 @@ fun StackBuilderScreen(
             .padding(horizontal = MdSpacing.sm, vertical = MdSpacing.xs),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Column(modifier = Modifier.weight(1f)) {
+          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("${index + 1}. ${card.label}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-            Text(
-              "${card.world.displayName} · ${card.contextRule.label}",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+              TextButton(
+                onClick = {
+                  val rules = SmartContextRule.entries
+                  val nextRule = rules[(rules.indexOf(card.contextRule) + 1) % rules.size]
+                  val mutable = editingStack.cards.toMutableList()
+                  mutable[index] = card.copy(contextRule = nextRule)
+                  val next = editingStack.copy(cards = mutable)
+                  editingStack = next
+                  onSaveStack(next)
+                },
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+              ) {
+                Text(card.contextRule.label, style = MaterialTheme.typography.labelSmall)
+              }
+              TextButton(
+                onClick = {
+                  val presets = WidgetColorPreset.entries
+                  val nextPreset = presets[(presets.indexOf(card.colorPreset) + 1) % presets.size]
+                  val mutable = editingStack.cards.toMutableList()
+                  mutable[index] = card.copy(colorPreset = nextPreset)
+                  val next = editingStack.copy(cards = mutable)
+                  editingStack = next
+                  onSaveStack(next)
+                },
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+              ) {
+                Text(card.colorPreset.displayName, style = MaterialTheme.typography.labelSmall)
+              }
+            }
           }
           IconButton(
             onClick = {
@@ -311,7 +343,7 @@ fun StackBuilderScreen(
       title = { Text("Add Widget to Stack") },
       text = {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          itemsIndexed(BuiltInBlueprints.all) { _, bp ->
+          itemsIndexed(allBlueprints) { _, bp ->
             TextButton(
               onClick = {
                 val newCard = StackCardConfig(
@@ -322,6 +354,7 @@ fun StackBuilderScreen(
                   label = bp.title,
                   contextRule = SmartContextRule.ALWAYS,
                   orderIndex = editingStack.cards.size,
+                  colorPreset = bp.defaultColorPreset,
                 )
                 val next = editingStack.copy(cards = editingStack.cards + newCard)
                 editingStack = next
@@ -330,7 +363,7 @@ fun StackBuilderScreen(
               },
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Text("${bp.title} · ${bp.world.displayName}", modifier = Modifier.fillMaxWidth())
+              Text("${bp.title} · ${bp.defaultColorPreset.displayName}", modifier = Modifier.fillMaxWidth())
             }
           }
         }

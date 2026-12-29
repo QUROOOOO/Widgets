@@ -452,11 +452,14 @@ fun StudioEditorScreen(
       FilledTonalButton(
         onClick = {
           val custom = workingBlueprint.copy(
-            id = "custom_${workingBlueprint.id}_${System.currentTimeMillis() % 1000}",
-            title = "${workingBlueprint.title} (Custom)",
+            id = if (workingBlueprint.id.startsWith("custom_")) workingBlueprint.id
+            else "custom_${workingBlueprint.id}_${System.currentTimeMillis() % 10000}",
+            title = if (workingBlueprint.title.endsWith("(Custom)")) workingBlueprint.title
+            else "${workingBlueprint.title} (Custom)",
           )
+          activeBlueprint = custom
           onSaveBlueprint(custom)
-          onStatusMessage("Saved '${custom.title}' to My Custom")
+          onStatusMessage("Saved '${custom.title}' & refreshed home screen")
         },
         modifier = Modifier
           .weight(1f)
@@ -468,10 +471,20 @@ fun StudioEditorScreen(
       }
       Button(
         onClick = {
-          val ok = WidgetPinHelper.requestPin(context, workingBlueprint.category)
+          val custom = workingBlueprint.copy(
+            id = if (workingBlueprint.id.startsWith("custom_")) workingBlueprint.id
+            else "custom_${workingBlueprint.id}_${System.currentTimeMillis() % 10000}",
+          )
+          onSaveBlueprint(custom)
+          val ok = WidgetPinHelper.requestPin(
+            context = context,
+            category = custom.category,
+            blueprintId = custom.id,
+            colorPresetName = colorPreset.name,
+          )
           onStatusMessage(
-            if (ok) "Pin prompt sent for ${workingBlueprint.title}"
-            else "Use launcher widget picker → Tessera → ${workingBlueprint.category.displayName}",
+            if (ok) "Pin prompt sent for ${custom.title}"
+            else "Use launcher widget picker → Tessera → ${custom.category.displayName}",
           )
         },
         modifier = Modifier

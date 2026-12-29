@@ -31,10 +31,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.archak.tessera.core.blueprint.WidgetBlueprint
 import com.archak.tessera.core.designsystem.M3ExpressiveMotion
+import com.archak.tessera.core.designsystem.WidgetPaletteResolver
 import com.archak.tessera.core.model.WidgetCategory
 import com.archak.tessera.core.model.WidgetInstance
 import com.archak.tessera.core.model.WidgetRenderData
 import com.archak.tessera.core.renderer.HybridWidgetRenderer
+import com.archak.tessera.core.renderer.PixelClockFace
+import com.archak.tessera.core.renderer.SignatureWidgetArt
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlin.math.roundToInt
 import com.archak.tessera.feature.widgets.AgendaNotesWidgetReceiver
 import com.archak.tessera.feature.widgets.AtAGlanceWidgetReceiver
 import com.archak.tessera.feature.widgets.BatteryWidgetReceiver
@@ -79,19 +86,27 @@ fun BlueprintPreviewSurface(
 
   val bitmap by produceState<Bitmap?>(
     initialValue = initialCached,
-    key1 = blueprint,
-    key2 = instance,
-    key3 = renderData,
+    keys = arrayOf(blueprint, instance, renderData, isDark),
   ) {
     value = withContext(Dispatchers.Default) {
-      renderer.renderBlueprintBitmap(
-        blueprint = blueprint,
-        instance = instance,
-        data = renderData,
-        widthDp = widthDp,
-        heightDp = heightDp,
-        preferHardware = false,
-      ).bitmap
+      val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+      val palette = WidgetPaletteResolver.resolve(
+        context = context,
+        world = instance.world,
+        darkTheme = isDark,
+        useDynamicColor = instance.useDynamicColor,
+        accentOverrideHex = instance.accentOverrideHex,
+        preset = instance.colorPreset,
+      )
+      renderSignaturePreviewOrNull(blueprint.id, widthDp, heightDp, density, palette, renderData)
+        ?: renderer.renderBlueprintBitmap(
+          blueprint = blueprint,
+          instance = instance,
+          data = renderData,
+          widthDp = widthDp,
+          heightDp = heightDp,
+          preferHardware = false,
+        ).bitmap
     }
   }
 
@@ -151,6 +166,52 @@ fun BlueprintPreviewSurface(
           .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.25f)),
       )
     }
+  }
+}
+
+private fun renderSignaturePreviewOrNull(
+  blueprintId: String,
+  widthDp: Int,
+  heightDp: Int,
+  density: Float,
+  palette: com.archak.tessera.core.designsystem.WidgetPaletteArgb,
+  data: WidgetRenderData,
+): Bitmap? {
+  val cal = Calendar.getInstance()
+  val h24 = cal.get(Calendar.HOUR_OF_DAY)
+  val h12 = cal.get(Calendar.HOUR)
+  val min = cal.get(Calendar.MINUTE)
+  val sec = cal.get(Calendar.SECOND)
+  val dayShort = SimpleDateFormat("EEE d", Locale.getDefault()).format(cal.time)
+  val sq = (minOf(widthDp, heightDp) * density).roundToInt().coerceIn(96, 640)
+  val w = (widthDp * density).roundToInt().coerceIn(140, 800)
+  val h = (heightDp * density).roundToInt().coerceIn(80, 480)
+  return when (blueprintId) {
+    "pixel_tucked_clock" -> SignatureWidgetArt.drawPixelAnalogClock(sq, h24, min, sec, dayShort, PixelClockFace.TUCKED, palette)
+    "pixel_floating_clock" -> SignatureWidgetArt.drawPixelAnalogClock(sq, h24, min, sec, dayShort, PixelClockFace.FLOATING, palette)
+    "pixel_cutout_clock" -> SignatureWidgetArt.drawPixelAnalogClock(sq, h24, min, sec, dayShort, PixelClockFace.CUTOUT, palette)
+    "pixel_date_hub_clock" -> SignatureWidgetArt.drawPixelAnalogClock(sq, h24, min, sec, dayShort, PixelClockFace.DATE_HUB, palette)
+    "nothing_60dot_analog" -> SignatureWidgetArt.drawNothing60DotAnalogClock(sq, h24, min, sec, palette)
+    "nothing_hour_fill_clock" -> SignatureWidgetArt.drawHourFill60DotTile(w, h, min)
+    "m3_overlap_clock" -> SignatureWidgetArt.drawOverlapClock(w, h, String.format(Locale.US, "%02d", h24), String.format(Locale.US, "%02d", min), palette)
+    "m3_hour_petal_clock" -> SignatureWidgetArt.drawHourPetalClock(sq, h12, min, palette)
+    "nothing_pip_tank_battery" -> SignatureWidgetArt.drawPipTankBattery(sq, data.battery.phonePercent, palette)
+    "m3_squiggly_battery" -> SignatureWidgetArt.drawSquigglyBatteryRing(sq, data.battery.phonePercent, palette)
+    "nothing_dotwave_media" -> {
+      val progress = if (data.media.durationMs > 0L) (data.media.positionMs.toFloat() / data.media.durationMs).coerceIn(0.02f, 1f) else 0.45f
+      SignatureWidgetArt.drawDotwaveMediaBar(w, (h * 0.55f).roundToInt(), progress, palette)
+    }
+    "nothing_pill_pace_focus" -> {
+      val elapsed = ((data.focusTimer.durationSeconds - data.focusTimer.remainingSeconds) / 60).coerceIn(0, 25)
+      SignatureWidgetArt.drawPillPaceFocusGrid(sq, elapsed, 25, palette)
+    }
+    "m3_stepped_forecast" -> SignatureWidgetArt.drawSteppedForecastBars(w, h, data.weather.hourly.take(6).map { it.tempC.roundToInt() }, palette)
+    "nothing_red_pip_weather" -> SignatureWidgetArt.drawRedPipWeatherRange(
+      w, (44f * density).roundToInt(),
+      data.weather.lowTempC.roundToInt(), data.weather.highTempC.roundToInt(),
+      data.weather.currentTempC.roundToInt(), palette,
+    )
+    else -> null
   }
 }
 

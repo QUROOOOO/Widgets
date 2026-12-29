@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import com.archak.tessera.core.model.CalendarEventItem
@@ -15,6 +17,48 @@ class CalendarAndTorchRepository(private val context: Context) {
 
   companion object {
     private val torchState = AtomicBoolean(false)
+    private val callbackRegistered = AtomicBoolean(false)
+    @Volatile private var cachedRearFlashId: String? = null
+  }
+
+  init {
+    ensureTorchCallbackRegistered()
+  }
+
+  private fun findRearFlashId(cm: CameraManager): String? {
+    cachedRearFlashId?.let { return it }
+    return runCatching {
+      cm.cameraIdList.firstOrNull { id ->
+        val chars = cm.getCameraCharacteristics(id)
+        val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        val facing = chars.get(CameraCharacteristics.LENS_FACING)
+        hasFlash && facing == CameraCharacteristics.LENS_FACING_BACK
+      }
+    }.getOrNull()?.also { cachedRearFlashId = it }
+  }
+
+  private fun ensureTorchCallbackRegistered() {
+    if (!callbackRegistered.compareAndSet(false, true)) return
+    val cm = context.applicationContext.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
+    val targetId = findRearFlashId(cm)
+    runCatching {
+      cm.registerTorchCallback(
+        object : CameraManager.TorchCallback() {
+          override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (targetId == null || cameraId == targetId) {
+              torchState.set(enabled)
+            }
+          }
+
+          override fun onTorchModeUnavailable(cameraId: String) {
+            if (targetId == null || cameraId == targetId) {
+              torchState.set(false)
+            }
+          }
+        },
+        Handler(Looper.getMainLooper()),
+      )
+    }.onFailure { callbackRegistered.set(false) }
   }
 
   fun hasCalendarPermission(): Boolean =
@@ -63,18 +107,15 @@ class CalendarAndTorchRepository(private val context: Context) {
     return events
   }
 
-  fun isTorchOn(): Boolean = torchState.get()
+  fun isTorchOn(): Boolean {
+    ensureTorchCallbackRegistered()
+    return torchState.get()
+  }
 
   fun toggleTorch(): Boolean {
+    ensureTorchCallbackRegistered()
     val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return false
-    val rearFlashId = runCatching {
-      cm.cameraIdList.firstOrNull { id ->
-        val chars = cm.getCameraCharacteristics(id)
-        val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        val facing = chars.get(CameraCharacteristics.LENS_FACING)
-        hasFlash && facing == CameraCharacteristics.LENS_FACING_BACK
-      }
-    }.getOrNull() ?: return false
+    val rearFlashId = findRearFlashId(cm) ?: return false
 
     val next = !torchState.get()
     return runCatching {

@@ -2,11 +2,14 @@ package com.archak.tessera.core.sensors
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.view.KeyEvent
@@ -14,11 +17,76 @@ import androidx.palette.graphics.Palette
 import com.archak.tessera.core.model.MediaState
 
 class MediaBridgeService : NotificationListenerService() {
+
+  private var sessionManager: MediaSessionManager? = null
+  private val activeCallbacks = mutableListOf<Pair<MediaController, MediaController.Callback>>()
+  private val mainHandler = Handler(Looper.getMainLooper())
+
+  private val sessionsChangedListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+    attachControllerCallbacks(controllers.orEmpty())
+    notifyWidgetsMediaChanged()
+  }
+
   override fun onListenerConnected() {
     super.onListenerConnected()
+    val msm = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return
+    sessionManager = msm
+    val component = ComponentName(this, MediaBridgeService::class.java)
+    runCatching {
+      msm.addOnActiveSessionsChangedListener(sessionsChangedListener, component, mainHandler)
+      attachControllerCallbacks(msm.getActiveSessions(component))
+      notifyWidgetsMediaChanged()
+    }
+  }
+
+  override fun onListenerDisconnected() {
+    clearControllerCallbacks()
+    runCatching { sessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener) }
+    super.onListenerDisconnected()
+  }
+
+  override fun onDestroy() {
+    clearControllerCallbacks()
+    runCatching { sessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener) }
+    super.onDestroy()
+  }
+
+  private fun attachControllerCallbacks(controllers: List<MediaController>) {
+    clearControllerCallbacks()
+    for (controller in controllers.take(4)) {
+      val cb = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+          notifyWidgetsMediaChanged()
+        }
+
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+          notifyWidgetsMediaChanged()
+        }
+      }
+      runCatching {
+        controller.registerCallback(cb, mainHandler)
+        activeCallbacks += controller to cb
+      }
+    }
+  }
+
+  private fun clearControllerCallbacks() {
+    for ((controller, cb) in activeCallbacks) {
+      runCatching { controller.unregisterCallback(cb) }
+    }
+    activeCallbacks.clear()
+  }
+
+  private fun notifyWidgetsMediaChanged() {
+    val intent = Intent(ACTION_MEDIA_STATE_CHANGED).apply {
+      setPackage(packageName)
+    }
+    sendBroadcast(intent)
   }
 
   companion object {
+    const val ACTION_MEDIA_STATE_CHANGED = "com.archak.tessera.ACTION_MEDIA_STATE_CHANGED"
+
     fun hasNotificationListenerAccess(context: Context): Boolean {
       val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
         ?: return false
@@ -65,7 +133,10 @@ class MediaBridgeService : NotificationListenerService() {
       if (hasNotificationListenerAccess(context)) {
         val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
         val component = ComponentName(context, MediaBridgeService::class.java)
-        val controller = runCatching { msm?.getActiveSessions(component)?.firstOrNull() }.getOrNull()
+        val controllers = runCatching { msm?.getActiveSessions(component).orEmpty() }.getOrDefault(emptyList())
+        val controller = controllers.firstOrNull {
+          it.playbackState?.state == PlaybackState.STATE_PLAYING
+        } ?: controllers.firstOrNull()
         if (controller != null) {
           when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {

@@ -137,6 +137,9 @@ object NativeWidgetBuilder {
       WidgetCategory.MEDIA -> buildMedia(context, appWidgetId, palette, data, sizeSpec, density)
       WidgetCategory.BATTERY -> buildBattery(context, appWidgetId, palette, data, density)
       WidgetCategory.FOCUS_TIMER -> buildFocusTimer(context, appWidgetId, palette, data)
+      WidgetCategory.HABITS -> buildHabits(context, appWidgetId, palette, data)
+      WidgetCategory.STEPS -> buildSteps(context, appWidgetId, palette, data)
+      WidgetCategory.SCREEN_TIME -> buildScreenTime(context, appWidgetId, palette, data)
       WidgetCategory.PHOTO_CONTROLS -> buildToolsPanel(context, appWidgetId, palette, data)
       else -> buildHybridFallback(context, appWidgetId, blueprintId, instance, sizeSpec, data, widgetCountInPayload)
     }
@@ -283,6 +286,113 @@ object NativeWidgetBuilder {
     rv.setOnClickPendingIntent(
       R.id.art_card_root,
       TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, tapAction, appWidgetId * 10 + 7),
+    )
+    return rv
+  }
+
+  private fun buildHabits(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    data: WidgetRenderData,
+  ): RemoteViews {
+    val first = data.habits.firstOrNull()
+    val done = first?.completedToday == true
+    val rv = buildStatActionCard(
+      context = context,
+      appWidgetId = appWidgetId,
+      palette = palette,
+      eyebrow = "DAILY HABIT",
+      primary = first?.title ?: "Add a habit",
+      secondary = first?.let { "${it.streakDays} day streak" } ?: "Tap to open Tessera",
+      pillText = if (done) "✓ Done today" else "Mark done",
+      pillActive = done,
+      tapAction = if (first != null) TapActionType.TOGGLE_FIRST_HABIT else TapActionType.OPEN_STUDIO,
+      rootAction = TapActionType.OPEN_STUDIO,
+    )
+    return rv
+  }
+
+  private fun buildSteps(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    data: WidgetRenderData,
+  ): RemoteViews {
+    val steps = data.steps
+    val pct = if (steps.dailyGoal > 0) ((steps.stepsToday * 100) / steps.dailyGoal).coerceAtMost(999) else 0
+    return buildStatActionCard(
+      context = context,
+      appWidgetId = appWidgetId,
+      palette = palette,
+      eyebrow = "STEPS",
+      primary = if (steps.hasPermission) "${steps.stepsToday}" else "Permission needed",
+      secondary = if (steps.hasPermission) "$pct% of ${steps.dailyGoal} goal" else "Allow Activity Recognition",
+      pillText = if (steps.hasPermission) "${pct}% Today" else "Enable in App",
+      pillActive = pct >= 100,
+      tapAction = TapActionType.OPEN_STUDIO,
+      rootAction = TapActionType.OPEN_STUDIO,
+    )
+  }
+
+  private fun buildScreenTime(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    data: WidgetRenderData,
+  ): RemoteViews {
+    val st = data.screenTime
+    val h = st.totalMinutesToday / 60
+    val m = st.totalMinutesToday % 60
+    val topApp = st.topApps.firstOrNull()?.let { "${it.appLabel} (${it.minutesToday}m)" } ?: "No usage yet"
+    return buildStatActionCard(
+      context = context,
+      appWidgetId = appWidgetId,
+      palette = palette,
+      eyebrow = "SCREEN TIME",
+      primary = if (st.hasPermission) "${h}h ${m}m" else "Enable Access",
+      secondary = if (st.hasPermission) "${st.unlockCountToday} unlocks · $topApp" else "Grant Usage Access",
+      pillText = if (st.hasPermission) "Wellbeing ↗" else "Grant ↗",
+      pillActive = false,
+      tapAction = TapActionType.OPEN_DIGITAL_WELLBEING,
+      rootAction = TapActionType.OPEN_DIGITAL_WELLBEING,
+    )
+  }
+
+  private fun buildStatActionCard(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    eyebrow: String,
+    primary: String,
+    secondary: String,
+    pillText: String,
+    pillActive: Boolean,
+    tapAction: TapActionType,
+    rootAction: TapActionType,
+  ): RemoteViews {
+    val rv = RemoteViews(context.packageName, R.layout.widget_stat_action)
+    rv.setColorStateList(R.id.stat_action_root, "setBackgroundTintList", ColorStateList.valueOf(palette.background))
+    rv.setTextColor(R.id.stat_eyebrow, palette.onSurfaceVariant)
+    rv.setTextColor(R.id.stat_primary_value, palette.onSurface)
+    rv.setTextColor(R.id.stat_secondary_line, palette.onSurfaceVariant)
+    rv.setColorStateList(
+      R.id.stat_action_pill,
+      "setBackgroundTintList",
+      ColorStateList.valueOf(if (pillActive) palette.primary else palette.primaryContainer),
+    )
+    rv.setTextColor(R.id.stat_action_pill, if (pillActive) palette.onPrimary else palette.onPrimaryContainer)
+    rv.setTextViewText(R.id.stat_eyebrow, eyebrow)
+    rv.setTextViewText(R.id.stat_primary_value, primary)
+    rv.setTextViewText(R.id.stat_secondary_line, secondary)
+    rv.setTextViewText(R.id.stat_action_pill, pillText)
+    rv.setOnClickPendingIntent(
+      R.id.stat_action_root,
+      TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, rootAction, appWidgetId * 10 + 1),
+    )
+    rv.setOnClickPendingIntent(
+      R.id.stat_action_pill,
+      TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, tapAction, appWidgetId * 10 + 2),
     )
     return rv
   }
@@ -674,6 +784,7 @@ object NativeWidgetBuilder {
       R.id.battery_root,
       R.id.focus_root,
       R.id.toggles_root,
+      R.id.stat_action_root,
       R.id.widget_primary_tap,
     )
     rootIds.forEach { rv.setOnClickFillInIntent(it, fillIn) }

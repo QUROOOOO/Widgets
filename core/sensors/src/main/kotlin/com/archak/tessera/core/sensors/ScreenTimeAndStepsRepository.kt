@@ -2,6 +2,7 @@ package com.archak.tessera.core.sensors
 
 import android.Manifest
 import android.app.AppOpsManager
+import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -68,9 +69,22 @@ class ScreenTimeAndStepsRepository(private val context: Context) {
         AppUsageEntry(pkg, label, (ms / 60_000L).toInt())
       }
 
+    // Count real unlocks today using UsageEvents KEYGUARD_HIDDEN
+    var unlocks = 0
+    runCatching {
+      val events = usm.queryEvents(start, end)
+      val ev = UsageEvents.Event()
+      while (events.hasNextEvent()) {
+        events.getNextEvent(ev)
+        if (ev.eventType == UsageEvents.Event.KEYGUARD_HIDDEN) {
+          unlocks++
+        }
+      }
+    }
+
     return ScreenTimeSummary(
       totalMinutesToday = totalMin,
-      unlockCountToday = 0,
+      unlockCountToday = unlocks,
       yesterdayDeltaPercent = 0,
       topApps = top,
       hasPermission = true,
@@ -103,7 +117,8 @@ class ScreenTimeAndStepsRepository(private val context: Context) {
       }
     }
 
-    val dayKey = Calendar.getInstance().let { "${it.get(Calendar.YEAR)}-${it.get(Calendar.DAY_OF_YEAR)}" }
+    val cal = Calendar.getInstance()
+    val dayKey = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
     val savedDay = stepPrefs.getString("day_key", "")
     val currentTotal = rawTotal ?: stepPrefs.getInt("last_raw", 0)
     var baseline = stepPrefs.getInt("baseline", currentTotal)
@@ -114,12 +129,23 @@ class ScreenTimeAndStepsRepository(private val context: Context) {
         .putInt("baseline", baseline)
         .apply()
     }
-    stepPrefs.edit().putInt("last_raw", currentTotal).apply()
     val today = (currentTotal - baseline).coerceAtLeast(0)
+    stepPrefs.edit()
+      .putInt("last_raw", currentTotal)
+      .putInt("steps_$dayKey", today)
+      .apply()
+
+    // Read real last 7 days from SharedPreferences history (0 for days not yet recorded)
+    val history = (6 downTo 0).map { daysAgo ->
+      val dCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -daysAgo) }
+      val key = "steps_${dCal.get(Calendar.YEAR)}-${dCal.get(Calendar.DAY_OF_YEAR)}"
+      if (daysAgo == 0) today else stepPrefs.getInt(key, 0)
+    }
+
     return StepsSummary(
       stepsToday = today,
       dailyGoal = 8000,
-      weeklySteps = listOf(4800, 6200, 7400, 5900, 8200, 7100, today),
+      weeklySteps = history,
       hasPermission = true,
     )
   }

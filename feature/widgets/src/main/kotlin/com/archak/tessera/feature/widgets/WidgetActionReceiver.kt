@@ -30,8 +30,57 @@ class WidgetActionReceiver : BroadcastReceiver() {
           ACTION_MEDIA_NEXT -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_NEXT)
           ACTION_MEDIA_PREV -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
           ACTION_TOGGLE_HABIT -> repo.toggleFirstHabit()
-          ACTION_TIMER_TOGGLE -> repo.toggleFocusTimer()
-          ACTION_TIMER_RESET -> repo.resetFocusTimer()
+          ACTION_TIMER_TOGGLE -> {
+            val timer = repo.toggleFocusTimer()
+            if (timer.isRunning && timer.endEpochMs > 0L) {
+              WidgetLiveSyncScheduler.scheduleTimerFinish(context, timer.endEpochMs)
+            } else {
+              WidgetLiveSyncScheduler.cancelTimerFinish(context)
+            }
+          }
+          ACTION_TIMER_RESET -> {
+            repo.resetFocusTimer()
+            WidgetLiveSyncScheduler.cancelTimerFinish(context)
+          }
+          WidgetLiveSyncScheduler.ACTION_TIMER_FINISHED -> {
+            repo.resetFocusTimer()
+            WidgetLiveSyncScheduler.cancelTimerFinish(context)
+          }
+          WidgetLiveSyncScheduler.ACTION_CLOCK_TICK,
+          Intent.ACTION_TIME_TICK -> {
+            WidgetLiveSyncScheduler.refreshTargets(
+              context,
+              ClockWidgetReceiver::class.java,
+              AtAGlanceWidgetReceiver::class.java,
+              UniversalStackProvider::class.java,
+            )
+            WidgetLiveSyncScheduler.syncClockTickAlarm(context)
+            return@launch
+          }
+          Intent.ACTION_POWER_CONNECTED,
+          Intent.ACTION_POWER_DISCONNECTED,
+          Intent.ACTION_BATTERY_LOW,
+          Intent.ACTION_BATTERY_OKAY -> {
+            WidgetLiveSyncScheduler.refreshTargets(
+              context,
+              BatteryWidgetReceiver::class.java,
+              AtAGlanceWidgetReceiver::class.java,
+              UniversalStackProvider::class.java,
+            )
+            return@launch
+          }
+          AudioManager.RINGER_MODE_CHANGED_ACTION -> {
+            WidgetLiveSyncScheduler.refreshTargets(context, QuickControlsWidgetReceiver::class.java)
+            return@launch
+          }
+          MediaBridgeService.ACTION_MEDIA_STATE_CHANGED -> {
+            WidgetLiveSyncScheduler.refreshTargets(
+              context,
+              MediaWidgetReceiver::class.java,
+              UniversalStackProvider::class.java,
+            )
+            return@launch
+          }
           ACTION_TOGGLE_FLASHLIGHT -> agg.calendarAndTorchRepo.toggleTorch()
           ACTION_CYCLE_RINGER -> ToolsController.cycleRingerMode(context)
           ACTION_TOGGLE_DND -> ToolsController.toggleDnd(context)
@@ -69,6 +118,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
           Intent.ACTION_BOOT_COMPLETED,
           Intent.ACTION_MY_PACKAGE_REPLACED -> {
             WeatherSyncWorker.schedulePeriodic(context)
+            WidgetLiveSyncScheduler.syncClockTickAlarm(context)
           }
         }
         WidgetUpdateDispatcher.refreshAll(context)

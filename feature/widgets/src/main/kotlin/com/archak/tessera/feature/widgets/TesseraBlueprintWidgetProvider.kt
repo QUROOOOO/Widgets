@@ -48,6 +48,7 @@ abstract class TesseraBlueprintWidgetProvider : AppWidgetProvider() {
           }
         }
       } finally {
+        WidgetLiveSyncScheduler.syncClockTickAlarm(context)
         pending.finish()
       }
     }
@@ -65,6 +66,7 @@ abstract class TesseraBlueprintWidgetProvider : AppWidgetProvider() {
   override fun onDeleted(context: Context, appWidgetIds: IntArray) {
     val db = WidgetServiceLocator.repository(context).db
     appWidgetIds.forEach { db.deleteWidgetInstance(it) }
+    WidgetLiveSyncScheduler.syncClockTickAlarm(context)
   }
 
   private fun buildRemoteViews(

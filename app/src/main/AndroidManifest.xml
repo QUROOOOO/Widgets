@@ -62,6 +62,13 @@
                 <action android:name="com.archak.tessera.ACTION_TIMER_TOGGLE" />
                 <action android:name="com.archak.tessera.ACTION_TIMER_RESET" />
                 <action android:name="com.archak.tessera.ACTION_TOGGLE_FLASHLIGHT" />
+                <action android:name="com.archak.tessera.ACTION_CYCLE_RINGER" />
+                <action android:name="com.archak.tessera.ACTION_TOGGLE_DND" />
+                <action android:name="com.archak.tessera.ACTION_VOLUME_UP" />
+                <action android:name="com.archak.tessera.ACTION_VOLUME_DOWN" />
+                <action android:name="com.archak.tessera.ACTION_CLOCK_TICK" />
+                <action android:name="com.archak.tessera.ACTION_TIMER_FINISHED" />
+                <action android:name="com.archak.tessera.ACTION_MEDIA_STATE_CHANGED" />
                 <action android:name="com.archak.tessera.ACTION_STACK_NEXT" />
                 <action android:name="com.archak.tessera.ACTION_STACK_PREV" />
                 <action android:name="com.archak.tessera.ACTION_STACK_CARD_CLICK" />
@@ -224,17 +231,17 @@
                 android:resource="@xml/tessera_ataglance_info" />
         </receiver>
 
-        <!-- 13. Quick Controls Pill -->
+        <!-- 13. Quick Tools Deck (2x2 resizable) -->
         <receiver
             android:name="com.archak.tessera.feature.widgets.QuickControlsWidgetReceiver"
             android:exported="true"
-            android:label="Quick Controls Pill">
+            android:label="Quick Tools Deck">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/tessera_ataglance_info" />
+                android:resource="@xml/tessera_tools_info" />
         </receiver>
 
         <!-- 14. Native Jetpack Glance M3 Expressive Card -->

@@ -215,8 +215,8 @@ fun StudioEditorScreen(
     // Partitioned Panel Content
     OutlinedCard(
       colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-      shape = RoundedCornerShape(24.dp),
+      border = BorderStroke(0.dp, MaterialTheme.colorScheme.surfaceContainerLow),
+      shape = RoundedCornerShape(26.dp),
       modifier = Modifier
         .weight(1f)
         .fillMaxWidth(),

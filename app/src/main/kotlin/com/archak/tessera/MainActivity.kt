@@ -6,9 +6,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -143,13 +151,18 @@ fun TesseraAppShell(
     },
   ) {
     Scaffold(
+      containerColor = MaterialTheme.colorScheme.surface,
       topBar = {
         if (showSettings || destination != TesseraDestination.EXPLORE) {
           TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+              containerColor = MaterialTheme.colorScheme.surface,
+              titleContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             title = {
               Text(
                 text = when {
-                  showSettings -> "Settings & Sensors"
+                  showSettings -> "Settings"
                   destination == TesseraDestination.STACKS -> "Stacks"
                   else -> "Studio"
                 },
@@ -194,74 +207,97 @@ fun TesseraAppShell(
           .fillMaxSize()
           .padding(innerPadding),
       ) {
-        if (showSettings) {
-          PermissionsAndSettingsScreen(
-            themeMode = themeMode,
-            dynamicColor = dynamicColor,
-            onThemeModeChange = { m -> scope.launch { repo.setThemeMode(m) } },
-            onDynamicColorChange = { d -> scope.launch { repo.setDynamicColor(d) } },
-            onStatusMessage = showMessage,
-          )
-        } else {
-          AnimatedContent(
-            targetState = destination,
-            transitionSpec = {
-              fadeIn(M3ExpressiveMotion.fastEffects()) togetherWith fadeOut(M3ExpressiveMotion.fastEffects())
-            },
-            label = "mainTabTransition",
-          ) { tab ->
-            when (tab) {
-              TesseraDestination.EXPLORE -> GalleryScreen(
-                customBlueprints = customBlueprints,
-                favoriteIds = favoriteIds,
-                renderData = renderData,
-                onToggleFavorite = { id -> scope.launch { repo.toggleFavorite(id) } },
-                onOpenInStudio = { bp ->
-                  studioTarget = bp
-                  destination = TesseraDestination.STUDIO
-                },
-                onPinMessage = showMessage,
-                onOpenSettings = { showSettings = true },
-                themeMode = themeMode,
-                onThemeModeChange = { m -> scope.launch { repo.setThemeMode(m) } },
-              )
+        AnimatedContent(
+          targetState = showSettings,
+          transitionSpec = {
+            if (targetState) {
+              (slideInVertically(M3ExpressiveMotion.defaultSpatial()) { it / 8 } +
+                fadeIn(M3ExpressiveMotion.fastEffects())) togetherWith
+                fadeOut(M3ExpressiveMotion.fastEffects())
+            } else {
+              fadeIn(M3ExpressiveMotion.fastEffects()) togetherWith
+                (slideOutVertically(M3ExpressiveMotion.defaultSpatial()) { it / 8 } +
+                  fadeOut(M3ExpressiveMotion.fastEffects()))
+            }
+          },
+          label = "settingsOverlayTransition",
+        ) { isSettingsOpen ->
+          if (isSettingsOpen) {
+            PermissionsAndSettingsScreen(
+              themeMode = themeMode,
+              dynamicColor = dynamicColor,
+              onThemeModeChange = { m -> scope.launch { repo.setThemeMode(m) } },
+              onDynamicColorChange = { d -> scope.launch { repo.setDynamicColor(d) } },
+              onStatusMessage = showMessage,
+            )
+          } else {
+            AnimatedContent(
+              targetState = destination,
+              transitionSpec = {
+                val forward = targetState.ordinal >= initialState.ordinal
+                val inSlide = slideInHorizontally(M3ExpressiveMotion.defaultSpatial()) { w ->
+                  if (forward) w / 6 else -w / 6
+                }
+                val outSlide = slideOutHorizontally(M3ExpressiveMotion.defaultSpatial()) { w ->
+                  if (forward) -w / 6 else w / 6
+                }
+                (inSlide + fadeIn(M3ExpressiveMotion.fastEffects())) togetherWith
+                  (outSlide + fadeOut(M3ExpressiveMotion.fastEffects()))
+              },
+              label = "mainTabTransition",
+            ) { tab ->
+              when (tab) {
+                TesseraDestination.EXPLORE -> GalleryScreen(
+                  customBlueprints = customBlueprints,
+                  favoriteIds = favoriteIds,
+                  renderData = renderData,
+                  onToggleFavorite = { id -> scope.launch { repo.toggleFavorite(id) } },
+                  onOpenInStudio = { bp ->
+                    studioTarget = bp
+                    destination = TesseraDestination.STUDIO
+                  },
+                  onPinMessage = showMessage,
+                  onOpenSettings = { showSettings = true },
+                  themeMode = themeMode,
+                  onThemeModeChange = { m -> scope.launch { repo.setThemeMode(m) } },
+                )
 
-              TesseraDestination.STACKS -> StackBuilderScreen(
-                stacks = stacks,
-                renderData = renderData,
-                customBlueprints = customBlueprints,
-                onSaveStack = { updated ->
-                  repo.saveStack(updated)
-                  // Also sync cards & mode to template (0) and every live pinned stack widget
-                  val template = updated.copy(appWidgetId = 0)
-                  repo.saveStack(template)
-                  repo.getAllStacks()
-                    .filter { it.appWidgetId != 0 && it.appWidgetId != updated.appWidgetId }
-                    .forEach { live ->
-                      repo.saveStack(
-                        live.copy(
-                          cards = updated.cards,
-                          mode = updated.mode,
-                          smartContextEnabled = updated.smartContextEnabled,
-                        ),
-                      )
-                    }
-                  stacks = repo.getAllStacks()
-                  WidgetUpdateDispatcher.refreshAll(context)
-                },
-                onStatusMessage = showMessage,
-              )
+                TesseraDestination.STACKS -> StackBuilderScreen(
+                  stacks = stacks,
+                  renderData = renderData,
+                  customBlueprints = customBlueprints,
+                  onSaveStack = { updated ->
+                    repo.saveStack(updated)
+                    val template = updated.copy(appWidgetId = 0)
+                    repo.saveStack(template)
+                    repo.getAllStacks()
+                      .filter { it.appWidgetId != 0 && it.appWidgetId != updated.appWidgetId }
+                      .forEach { live ->
+                        repo.saveStack(
+                          live.copy(
+                            cards = updated.cards,
+                            mode = updated.mode,
+                            smartContextEnabled = updated.smartContextEnabled,
+                          ),
+                        )
+                      }
+                    stacks = repo.getAllStacks()
+                    WidgetUpdateDispatcher.refreshAll(context)
+                  },
+                  onStatusMessage = showMessage,
+                )
 
-              TesseraDestination.STUDIO -> StudioEditorScreen(
-                initialBlueprint = studioTarget,
-                renderData = renderData,
-                onSaveBlueprint = { saved ->
-                  repo.saveCustomBlueprint(saved)
-                  customBlueprints = repo.getCustomBlueprints()
-                  WidgetUpdateDispatcher.refreshAll(context)
-                },
-                onStatusMessage = showMessage,
-              )
+                TesseraDestination.STUDIO -> StudioEditorScreen(
+                  initialBlueprint = studioTarget,
+                  renderData = renderData,
+                  onSaveBlueprint = { saved ->
+                    repo.saveCustomBlueprint(saved)
+                    customBlueprints = repo.getCustomBlueprints()
+                    WidgetUpdateDispatcher.refreshAll(context)
+                  },
+                  onStatusMessage = showMessage,
+                )
+              }
             }
           }
         }

@@ -173,21 +173,27 @@ fun GalleryScreen(
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    // 1. Top Row: Wide Pixel "Tessera" + inline Settings Icon
+    // 1. Top Row: Wide airy Pixel "Tessera" + bouncy rotating Settings Icon
     item(key = "home_header") {
+      var gearSpun by remember { mutableStateOf(false) }
+      val gearRotation by animateFloatAsState(
+        targetValue = if (gearSpun) 60f else 0f,
+        animationSpec = M3ExpressiveMotion.fastSpatial(),
+        label = "settingsGearSpin",
+      )
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(top = 6.dp, bottom = 2.dp),
+          .padding(top = 8.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
           text = "Tessera",
           fontFamily = TesseraBrandFontFamily,
-          fontWeight = FontWeight.ExtraBold,
-          fontSize = 28.sp,
-          letterSpacing = (-0.8).sp,
+          fontWeight = FontWeight.Medium,
+          fontSize = 26.sp,
+          letterSpacing = 2.6.sp,
           color = MaterialTheme.colorScheme.onSurface,
         )
 
@@ -196,14 +202,19 @@ fun GalleryScreen(
           shape = CircleShape,
           modifier = Modifier
             .size(44.dp)
-            .expressiveBounceClick(pressedScale = 0.90f) { onOpenSettings() },
+            .expressiveBounceClick(pressedScale = 0.88f) {
+              gearSpun = !gearSpun
+              onOpenSettings()
+            },
         ) {
           Box(contentAlignment = Alignment.Center) {
             Icon(
               imageVector = Icons.Rounded.Settings,
               contentDescription = "Settings",
               tint = MaterialTheme.colorScheme.onSurface,
-              modifier = Modifier.size(22.dp),
+              modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer { rotationZ = gearRotation },
             )
           }
         }
@@ -300,10 +311,10 @@ fun GalleryScreen(
             onClick = { selectedType = tab },
             shape = RoundedCornerShape(corner),
             colors = FilterChipDefaults.filterChipColors(
-              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-              selectedContainerColor = MaterialTheme.colorScheme.primary,
+              containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
               labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-              selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+              selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
             border = null,
             label = {
@@ -377,6 +388,11 @@ fun GalleryScreen(
         Box(
           modifier = Modifier
             .fillMaxWidth()
+            .animateItem(
+              fadeInSpec = M3ExpressiveMotion.fastEffects(),
+              placementSpec = M3ExpressiveMotion.defaultSpatial(),
+              fadeOutSpec = M3ExpressiveMotion.fastEffects(),
+            )
             .padding(vertical = 4.dp)
             .expressiveBounceClick(pressedScale = 0.95f) {
               detailBlueprint = bp

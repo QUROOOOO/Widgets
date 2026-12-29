@@ -159,8 +159,8 @@ fun StackBuilderScreen(
     item(key = "stack_controls") {
       OutlinedCard(
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(0.dp, MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(26.dp),
       ) {
         Column(
           modifier = Modifier.padding(MdSpacing.sm),
@@ -243,9 +243,9 @@ fun StackBuilderScreen(
 
     itemsIndexed(editingStack.cards, key = { _, c -> c.cardId }) { index, card ->
       OutlinedCard(
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(0.dp, MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(20.dp),
       ) {
         Row(
           modifier = Modifier

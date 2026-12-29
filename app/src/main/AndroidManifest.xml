@@ -31,6 +31,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Press-and-hold Quick Edit Activity for all reconfigurable widgets -->
+        <activity
+            android:name=".WidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Tessera">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Notification Listener for Universal MediaSession Control -->
         <service
             android:name="com.archak.tessera.core.sensors.MediaBridgeService"
@@ -242,6 +252,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/tessera_tools_info" />
+        </receiver>
+
+        <!-- 13b. Single-Toggle Tool Tile (1x1) -->
+        <receiver
+            android:name="com.archak.tessera.feature.widgets.SingleToolWidgetReceiver"
+            android:exported="true"
+            android:label="Single Tool Toggle">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tessera_tool_single_info" />
         </receiver>
 
         <!-- 14. Native Jetpack Glance M3 Expressive Card -->

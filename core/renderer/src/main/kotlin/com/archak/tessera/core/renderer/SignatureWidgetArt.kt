@@ -505,4 +505,173 @@ object SignatureWidgetArt {
     canvas.drawText("$p%", cx, cy - (fm.ascent + fm.descent) / 2f, textPaint)
     return bmp
   }
+
+  /**
+   * Animated Material 3 Expressive wavy progress line:
+   * - Flows smoothly along `phaseRad` while playing (`isPlaying = true`)
+   * - Gently flattens into a calm straight line when paused (`isPlaying = false`)
+   */
+  fun drawAnimatedWaveProgress(
+    widthPx: Int,
+    heightPx: Int,
+    progress: Float,
+    phaseRad: Float,
+    isPlaying: Boolean,
+    activeColor: Int = Color.WHITE,
+    trackColor: Int = 0x66FFFFFF,
+  ): Bitmap {
+    val w = widthPx.coerceIn(100, 1024)
+    val h = heightPx.coerceIn(20, 96)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val cy = h / 2f
+    val stroke = (h * 0.16f).coerceIn(4f, 10f)
+    val pad = stroke
+    val usableW = (w - pad * 2f).coerceAtLeast(10f)
+    val clamped = progress.coerceIn(0.02f, 1f)
+    val splitX = pad + usableW * clamped
+
+    // Inactive straight track
+    val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = trackColor
+      style = Paint.Style.STROKE
+      strokeWidth = stroke
+      strokeCap = Paint.Cap.ROUND
+    }
+    canvas.drawLine(splitX, cy, w - pad, cy, trackPaint)
+
+    // Active wavy (playing) or flat (paused) line
+    val waveAmp = if (isPlaying) (h * 0.28f) else 0f
+    val wavelength = (h * 1.9f).coerceAtLeast(28f)
+    val path = Path()
+    val steps = ((splitX - pad) / 3f).roundToInt().coerceAtLeast(8)
+    for (i in 0..steps) {
+      val x = pad + (splitX - pad) * (i.toFloat() / steps)
+      val y = cy + sin((x / wavelength) * 2.0 * PI + phaseRad).toFloat() * waveAmp
+      if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = activeColor
+      style = Paint.Style.STROKE
+      strokeWidth = stroke
+      strokeCap = Paint.Cap.ROUND
+      strokeJoin = Paint.Join.ROUND
+    }
+    canvas.drawPath(path, activePaint)
+
+    // Crisp circular thumb handle
+    canvas.drawCircle(
+      splitX, cy, stroke * 1.05f,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply { color = activeColor },
+    )
+    return bmp
+  }
+
+  fun drawDarkBottomScrim(widthPx: Int, heightPx: Int): Bitmap {
+    val w = widthPx.coerceIn(64, 512)
+    val h = heightPx.coerceIn(64, 512)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val shader = android.graphics.LinearGradient(
+      0f, 0f, 0f, h.toFloat(),
+      intArrayOf(0x26000000, 0x66000000, 0xD9000000.toInt()),
+      floatArrayOf(0f, 0.45f, 1f),
+      android.graphics.Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { this.shader = shader })
+    return bmp
+  }
+
+  fun drawAlbumArtMediaPreview(
+    widthPx: Int,
+    heightPx: Int,
+    coverArt: Bitmap?,
+    title: String,
+    artist: String,
+    progress: Float,
+    isPlaying: Boolean,
+    palette: WidgetPaletteArgb,
+  ): Bitmap {
+    val w = widthPx.coerceIn(140, 1024)
+    val h = heightPx.coerceIn(100, 640)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val clip = Path().apply {
+      addRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), h * 0.16f, h * 0.16f, Path.Direction.CW)
+    }
+    canvas.clipPath(clip)
+
+    if (coverArt != null) {
+      val srcRatio = coverArt.width.toFloat() / coverArt.height.coerceAtLeast(1)
+      val dstRatio = w.toFloat() / h.coerceAtLeast(1)
+      val dst = RectF(0f, 0f, w.toFloat(), h.toFloat())
+      val src = if (srcRatio > dstRatio) {
+        val cw = coverArt.height * dstRatio
+        val left = ((coverArt.width - cw) / 2f).roundToInt()
+        android.graphics.Rect(left, 0, left + cw.roundToInt(), coverArt.height)
+      } else {
+        val ch = coverArt.width / dstRatio
+        val top = ((coverArt.height - ch) / 2f).roundToInt()
+        android.graphics.Rect(0, top, coverArt.width, top + ch.roundToInt())
+      }
+      canvas.drawBitmap(coverArt, src, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+    } else {
+      val grad = android.graphics.LinearGradient(
+        0f, 0f, w.toFloat(), h.toFloat(),
+        palette.primaryContainer, palette.primary,
+        android.graphics.Shader.TileMode.CLAMP,
+      )
+      canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = grad })
+    }
+
+    // Bottom readability scrim
+    val scrim = android.graphics.LinearGradient(
+      0f, 0f, 0f, h.toFloat(),
+      intArrayOf(0x18000000, 0x55000000, 0xD4000000.toInt()),
+      floatArrayOf(0f, 0.48f, 1f),
+      android.graphics.Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = scrim })
+
+    val pad = w * 0.055f
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.WHITE
+      typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+      textSize = (h * 0.125f).coerceIn(18f, 38f)
+    }
+    val artistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = 0xD9FFFFFF.toInt()
+      typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+      textSize = (h * 0.088f).coerceIn(14f, 26f)
+    }
+    val safeTitle = if (title.length > 22) title.take(21) + "…" else title
+    val safeArtist = if (artist.length > 26) artist.take(25) + "…" else artist
+    canvas.drawText(safeTitle, pad, h * 0.62f, titlePaint)
+    canvas.drawText(safeArtist, pad, h * 0.72f, artistPaint)
+
+    // Play pill on right
+    val btnR = h * 0.13f
+    val btnCx = w - pad - btnR
+    val btnCy = h * 0.63f
+    canvas.drawCircle(btnCx, btnCy, btnR, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+    val playIcon = if (isPlaying) "⏸" else "▶"
+    val pPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.BLACK
+      textAlign = Paint.Align.CENTER
+      textSize = btnR * 0.95f
+    }
+    val fm = pPaint.fontMetrics
+    canvas.drawText(playIcon, btnCx, btnCy - (fm.ascent + fm.descent) / 2f, pPaint)
+
+    // Animated wave progress at bottom
+    val waveBmp = drawAnimatedWaveProgress(
+      widthPx = (w - pad * 2f).roundToInt(),
+      heightPx = (h * 0.13f).roundToInt().coerceAtLeast(20),
+      progress = progress,
+      phaseRad = 0.8f,
+      isPlaying = isPlaying,
+    )
+    canvas.drawBitmap(waveBmp, pad, h * 0.81f, null)
+    return bmp
+  }
 }

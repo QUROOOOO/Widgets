@@ -264,8 +264,95 @@ object NativeWidgetBuilder {
       )
       "tools_quick_panel", "nothing_bellburst_tools", "honey_toggles_grid" ->
         buildToolsPanel(context, appWidgetId, palette, data)
+      "media_album_art_player" ->
+        buildAlbumArtMediaWidget(context, appWidgetId, palette, data, sizeSpec, density)
+      "tool_single_torch" ->
+        buildSingleToolWidget(context, appWidgetId, palette, "⚡", if (data.flashlightOn) "Torch ON" else "Torch", data.flashlightOn, TapActionType.TOGGLE_FLASHLIGHT)
+      "tool_single_ringer" -> {
+        val label = ToolsController.ringerLabel(context)
+        buildSingleToolWidget(context, appWidgetId, palette, if (label == "Silent") "🔇" else if (label == "Vibrate") "📳" else "🔔", label, label != "Ring", TapActionType.CYCLE_RINGER_MODE)
+      }
+      "tool_single_dnd" -> {
+        val on = ToolsController.isDndActive(context)
+        buildSingleToolWidget(context, appWidgetId, palette, "⛔", if (on) "DND ON" else "DND", on, TapActionType.TOGGLE_DND)
+      }
+      "tool_single_wifi" ->
+        buildSingleToolWidget(context, appWidgetId, palette, "📶", "Wi-Fi ↗", false, TapActionType.OPEN_INTERNET_PANEL)
+      "tool_single_bluetooth" ->
+        buildSingleToolWidget(context, appWidgetId, palette, "ᛒ", "BT ↗", false, TapActionType.OPEN_BLUETOOTH_SETTINGS)
+      "tool_single_hotspot" ->
+        buildSingleToolWidget(context, appWidgetId, palette, "◉", "Hotspot ↗", false, TapActionType.OPEN_HOTSPOT_SETTINGS)
       else -> null
     }
+  }
+
+  private fun buildAlbumArtMediaWidget(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    data: WidgetRenderData,
+    sizeSpec: ResolvedWidgetSize,
+    density: Float,
+  ): RemoteViews {
+    val rv = RemoteViews(context.packageName, R.layout.widget_media_album_art)
+    rv.setColorStateList(R.id.album_media_root, "setBackgroundTintList", ColorStateList.valueOf(palette.primaryContainer))
+    val cover = com.archak.tessera.core.sensors.MediaBridgeService.loadCachedAlbumArt(context)
+    if (cover != null) {
+      rv.setImageViewBitmap(R.id.album_media_bg_art, cover)
+      rv.setViewVisibility(R.id.album_media_bg_art, View.VISIBLE)
+    } else {
+      rv.setViewVisibility(R.id.album_media_bg_art, View.GONE)
+    }
+    rv.setImageViewBitmap(R.id.album_media_scrim, SignatureWidgetArt.drawDarkBottomScrim(180, 120))
+    rv.setTextViewText(R.id.album_media_title, data.media.title)
+    rv.setTextViewText(R.id.album_media_artist, data.media.artist)
+    rv.setTextViewText(R.id.album_media_play_btn, if (data.media.isPlaying) "⏸" else "▶")
+    rv.setColorStateList(R.id.album_media_play_btn, "setBackgroundTintList", ColorStateList.valueOf(android.graphics.Color.WHITE))
+    rv.setTextColor(R.id.album_media_play_btn, android.graphics.Color.BLACK)
+
+    val progress = if (data.media.durationMs > 0L) {
+      (data.media.positionMs.toFloat() / data.media.durationMs.toFloat()).coerceIn(0.02f, 1f)
+    } else if (data.media.isPlaying) 0.35f else 0.02f
+    val phase = ((System.currentTimeMillis() % 100_000L) / 450f).toFloat()
+    val waveW = ((sizeSpec.sizeF.width - 116f).coerceAtLeast(120f) * density).roundToInt()
+    val waveBmp = SignatureWidgetArt.drawAnimatedWaveProgress(
+      widthPx = waveW,
+      heightPx = (24f * density).roundToInt(),
+      progress = progress,
+      phaseRad = phase,
+      isPlaying = data.media.isPlaying,
+    )
+    rv.setImageViewBitmap(R.id.album_media_wave, waveBmp)
+
+    rv.setOnClickPendingIntent(R.id.album_media_prev_btn, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.MEDIA_PREV, appWidgetId * 10 + 1))
+    rv.setOnClickPendingIntent(R.id.album_media_play_btn, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.MEDIA_PLAY_PAUSE, appWidgetId * 10 + 2))
+    rv.setOnClickPendingIntent(R.id.album_media_next_btn, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.MEDIA_NEXT, appWidgetId * 10 + 3))
+    rv.setOnClickPendingIntent(R.id.album_media_root, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.OPEN_STUDIO, appWidgetId * 10 + 4))
+    return rv
+  }
+
+  private fun buildSingleToolWidget(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    symbol: String,
+    label: String,
+    active: Boolean,
+    tapAction: TapActionType,
+  ): RemoteViews {
+    val rv = RemoteViews(context.packageName, R.layout.widget_tool_single)
+    val bg = if (active) palette.primary else palette.background
+    val fg = if (active) palette.onPrimary else palette.onSurface
+    rv.setColorStateList(R.id.tool_single_root, "setBackgroundTintList", ColorStateList.valueOf(bg))
+    rv.setTextViewText(R.id.tool_single_symbol, symbol)
+    rv.setTextColor(R.id.tool_single_symbol, fg)
+    rv.setTextViewText(R.id.tool_single_label, label)
+    rv.setTextColor(R.id.tool_single_label, if (active) palette.onPrimary else palette.onSurfaceVariant)
+    rv.setOnClickPendingIntent(
+      R.id.tool_single_root,
+      TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, tapAction, appWidgetId * 10 + 1),
+    )
+    return rv
   }
 
   private fun artCard(
@@ -793,6 +880,8 @@ object NativeWidgetBuilder {
       R.id.focus_root,
       R.id.toggles_root,
       R.id.stat_action_root,
+      R.id.album_media_root,
+      R.id.tool_single_root,
       R.id.widget_primary_tap,
     )
     rootIds.forEach { rv.setOnClickFillInIntent(it, fillIn) }

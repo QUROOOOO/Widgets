@@ -36,4 +36,21 @@ class WidgetDataAggregator(
       )
     }
   }
+
+  /**
+   * Ultra-fast snapshot (~10–25ms) for interactive widget taps (Torch, DND, Ringer, Media).
+   * Skips the 800ms step-counter sensor wait, UsageStats query, and Calendar query.
+   */
+  suspend fun collectFastSnapshot(): WidgetRenderData = withContext(Dispatchers.IO) {
+    WidgetRenderData(
+      weather = repository.getCachedWeather(),
+      media = MediaBridgeService.readActiveMediaState(context),
+      battery = batteryRepo.readPhoneBattery(),
+      habits = repository.db.getHabits(),
+      notes = repository.db.getNotes(),
+      focusTimer = repository.getFocusTimer(),
+      flashlightOn = calendarAndTorchRepo.isTorchOn(),
+      nowEpochMs = System.currentTimeMillis(),
+    )
+  }
 }

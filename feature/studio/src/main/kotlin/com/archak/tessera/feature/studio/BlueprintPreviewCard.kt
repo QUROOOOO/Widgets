@@ -99,7 +99,7 @@ fun BlueprintPreviewSurface(
         accentOverrideHex = instance.accentOverrideHex,
         preset = instance.colorPreset,
       )
-      renderSignaturePreviewOrNull(blueprint.id, widthDp, heightDp, density, palette, renderData)
+      renderSignaturePreviewOrNull(context, blueprint.id, widthDp, heightDp, density, palette, renderData)
         ?: renderer.renderBlueprintBitmap(
           blueprint = blueprint,
           instance = instance,
@@ -172,6 +172,7 @@ fun BlueprintPreviewSurface(
 }
 
 private fun renderSignaturePreviewOrNull(
+  context: Context,
   blueprintId: String,
   widthDp: Int,
   heightDp: Int,
@@ -213,6 +214,20 @@ private fun renderSignaturePreviewOrNull(
       data.weather.lowTempC.roundToInt(), data.weather.highTempC.roundToInt(),
       data.weather.currentTempC.roundToInt(), palette,
     )
+    "media_album_art_player" -> {
+      val cover = com.archak.tessera.core.sensors.MediaBridgeService.loadCachedAlbumArt(context)
+      val progress = if (data.media.durationMs > 0L) (data.media.positionMs.toFloat() / data.media.durationMs).coerceIn(0.05f, 1f) else 0.42f
+      SignatureWidgetArt.drawAlbumArtMediaPreview(
+        widthPx = w,
+        heightPx = h,
+        coverArt = cover,
+        title = data.media.title,
+        artist = data.media.artist,
+        progress = progress,
+        isPlaying = data.media.isPlaying,
+        palette = palette,
+      )
+    }
     else -> null
   }
 }
@@ -237,7 +252,9 @@ object WidgetPinHelper {
     }
     val mgr = AppWidgetManager.getInstance(context)
     if (!mgr.isRequestPinAppWidgetSupported) return false
-    val receiverCls = when (category) {
+    val receiverCls = if (blueprintId != null && blueprintId.startsWith("tool_single_")) {
+      com.archak.tessera.feature.widgets.SingleToolWidgetReceiver::class.java
+    } else when (category) {
       WidgetCategory.STACK -> UniversalStackProvider::class.java
       WidgetCategory.AT_A_GLANCE -> AtAGlanceWidgetReceiver::class.java
       WidgetCategory.CLOCK -> ClockWidgetReceiver::class.java

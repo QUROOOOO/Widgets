@@ -25,12 +25,15 @@ abstract class TesseraBlueprintWidgetProvider : AppWidgetProvider() {
 
   protected abstract val defaultBlueprintId: String
 
+  protected open val useFastSnapshot: Boolean = false
+
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     val pending = goAsync()
     CoroutineScope(Dispatchers.IO).launch {
       try {
         val repo = WidgetServiceLocator.repository(context)
-        val data = WidgetServiceLocator.aggregator(context).collectSnapshot()
+        val agg = WidgetServiceLocator.aggregator(context)
+        val data = if (useFastSnapshot) agg.collectFastSnapshot() else agg.collectSnapshot()
         for (id in appWidgetIds) {
           val options = appWidgetManager.getAppWidgetOptions(id)
           val rv = buildRemoteViews(context, id, options, data)
@@ -94,17 +97,44 @@ abstract class TesseraBlueprintWidgetProvider : AppWidgetProvider() {
   }
 
   companion object {
+    private fun resolveFirstLaunchable(context: Context, vararg actions: String): Intent {
+      val pm = context.packageManager
+      for (action in actions) {
+        val candidate = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (candidate.resolveActivity(pm) != null) return candidate
+      }
+      return Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
     fun buildActionPendingIntent(context: Context, actionType: TapActionType, requestCode: Int): PendingIntent {
       val launchIntent: Intent? = when (actionType) {
         TapActionType.OPEN_ALARM -> Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         TapActionType.OPEN_BATTERY_SETTINGS -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         TapActionType.OPEN_DIGITAL_WELLBEING -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         TapActionType.OPEN_CALENDAR -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        TapActionType.OPEN_INTERNET_PANEL -> Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        TapActionType.OPEN_BLUETOOTH_SETTINGS -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        TapActionType.OPEN_HOTSPOT_SETTINGS -> Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        TapActionType.OPEN_NFC_PANEL -> Intent(Settings.Panel.ACTION_NFC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        TapActionType.OPEN_VOLUME_PANEL -> Intent(Settings.Panel.ACTION_VOLUME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        TapActionType.OPEN_INTERNET_PANEL -> resolveFirstLaunchable(
+          context,
+          Settings.Panel.ACTION_INTERNET_CONNECTIVITY,
+          Settings.ACTION_WIFI_SETTINGS,
+        )
+        TapActionType.OPEN_BLUETOOTH_SETTINGS -> resolveFirstLaunchable(
+          context,
+          Settings.ACTION_BLUETOOTH_SETTINGS,
+        )
+        TapActionType.OPEN_HOTSPOT_SETTINGS -> resolveFirstLaunchable(
+          context,
+          Settings.ACTION_WIRELESS_SETTINGS,
+        )
+        TapActionType.OPEN_NFC_PANEL -> resolveFirstLaunchable(
+          context,
+          Settings.Panel.ACTION_NFC,
+          Settings.ACTION_NFC_SETTINGS,
+        )
+        TapActionType.OPEN_VOLUME_PANEL -> resolveFirstLaunchable(
+          context,
+          Settings.Panel.ACTION_VOLUME,
+          Settings.ACTION_SOUND_SETTINGS,
+        )
         TapActionType.OPEN_STUDIO, TapActionType.NONE ->
           context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -152,6 +182,7 @@ class AtAGlanceWidgetReceiver : TesseraBlueprintWidgetProvider() {
 
 class ClockWidgetReceiver : TesseraBlueprintWidgetProvider() {
   override val defaultBlueprintId = "m3_expressive_cookie_clock"
+  override val useFastSnapshot = true
 }
 
 class WeatherWidgetReceiver : TesseraBlueprintWidgetProvider() {
@@ -159,15 +190,18 @@ class WeatherWidgetReceiver : TesseraBlueprintWidgetProvider() {
 }
 
 class MediaWidgetReceiver : TesseraBlueprintWidgetProvider() {
-  override val defaultBlueprintId = "retro_media_deck"
+  override val defaultBlueprintId = "media_album_art_player"
+  override val useFastSnapshot = true
 }
 
 class BatteryWidgetReceiver : TesseraBlueprintWidgetProvider() {
   override val defaultBlueprintId = "pixel_battery_hub"
+  override val useFastSnapshot = true
 }
 
 class HabitsWidgetReceiver : TesseraBlueprintWidgetProvider() {
   override val defaultBlueprintId = "pastel_habit_heatmap"
+  override val useFastSnapshot = true
 }
 
 class AgendaNotesWidgetReceiver : TesseraBlueprintWidgetProvider() {
@@ -184,8 +218,15 @@ class StepsWidgetReceiver : TesseraBlueprintWidgetProvider() {
 
 class FocusTimerWidgetReceiver : TesseraBlueprintWidgetProvider() {
   override val defaultBlueprintId = "pomodoro_focus_pill"
+  override val useFastSnapshot = true
 }
 
 class QuickControlsWidgetReceiver : TesseraBlueprintWidgetProvider() {
-  override val defaultBlueprintId = "quick_controls_bar"
+  override val defaultBlueprintId = "tools_quick_panel"
+  override val useFastSnapshot = true
+}
+
+class SingleToolWidgetReceiver : TesseraBlueprintWidgetProvider() {
+  override val defaultBlueprintId = "tool_single_torch"
+  override val useFastSnapshot = true
 }

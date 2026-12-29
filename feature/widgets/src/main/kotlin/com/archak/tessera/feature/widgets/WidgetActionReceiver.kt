@@ -25,11 +25,31 @@ class WidgetActionReceiver : BroadcastReceiver() {
         val agg = WidgetServiceLocator.aggregator(context)
 
         when (action) {
-          ACTION_REFRESH_WEATHER -> WeatherSyncWorker.enqueueImmediate(context)
-          ACTION_MEDIA_PLAY_PAUSE -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-          ACTION_MEDIA_NEXT -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_NEXT)
-          ACTION_MEDIA_PREV -> MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-          ACTION_TOGGLE_HABIT -> repo.toggleFirstHabit()
+          ACTION_REFRESH_WEATHER -> {
+            WeatherSyncWorker.enqueueImmediate(context)
+            WidgetLiveSyncScheduler.refreshTargets(context, WeatherWidgetReceiver::class.java, AtAGlanceWidgetReceiver::class.java)
+            return@launch
+          }
+          ACTION_MEDIA_PLAY_PAUSE -> {
+            MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            WidgetLiveSyncScheduler.refreshTargets(context, MediaWidgetReceiver::class.java, UniversalStackProvider::class.java)
+            return@launch
+          }
+          ACTION_MEDIA_NEXT -> {
+            MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+            WidgetLiveSyncScheduler.refreshTargets(context, MediaWidgetReceiver::class.java, UniversalStackProvider::class.java)
+            return@launch
+          }
+          ACTION_MEDIA_PREV -> {
+            MediaBridgeService.dispatchTransportCommand(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            WidgetLiveSyncScheduler.refreshTargets(context, MediaWidgetReceiver::class.java, UniversalStackProvider::class.java)
+            return@launch
+          }
+          ACTION_TOGGLE_HABIT -> {
+            repo.toggleFirstHabit()
+            WidgetLiveSyncScheduler.refreshTargets(context, HabitsWidgetReceiver::class.java, UniversalStackProvider::class.java)
+            return@launch
+          }
           ACTION_TIMER_TOGGLE -> {
             val timer = repo.toggleFocusTimer()
             if (timer.isRunning && timer.endEpochMs > 0L) {
@@ -37,14 +57,51 @@ class WidgetActionReceiver : BroadcastReceiver() {
             } else {
               WidgetLiveSyncScheduler.cancelTimerFinish(context)
             }
+            WidgetLiveSyncScheduler.refreshTargets(context, FocusTimerWidgetReceiver::class.java)
+            return@launch
           }
-          ACTION_TIMER_RESET -> {
+          ACTION_TIMER_RESET, WidgetLiveSyncScheduler.ACTION_TIMER_FINISHED -> {
             repo.resetFocusTimer()
             WidgetLiveSyncScheduler.cancelTimerFinish(context)
+            WidgetLiveSyncScheduler.refreshTargets(context, FocusTimerWidgetReceiver::class.java)
+            return@launch
           }
-          WidgetLiveSyncScheduler.ACTION_TIMER_FINISHED -> {
-            repo.resetFocusTimer()
-            WidgetLiveSyncScheduler.cancelTimerFinish(context)
+          ACTION_TOGGLE_FLASHLIGHT -> {
+            agg.calendarAndTorchRepo.toggleTorch()
+            WidgetLiveSyncScheduler.refreshTargets(context, QuickControlsWidgetReceiver::class.java, SingleToolWidgetReceiver::class.java)
+            return@launch
+          }
+          ACTION_CYCLE_RINGER -> {
+            ToolsController.cycleRingerMode(context)
+            WidgetLiveSyncScheduler.refreshTargets(context, QuickControlsWidgetReceiver::class.java, SingleToolWidgetReceiver::class.java)
+            return@launch
+          }
+          ACTION_TOGGLE_DND -> {
+            ToolsController.toggleDnd(context)
+            WidgetLiveSyncScheduler.refreshTargets(context, QuickControlsWidgetReceiver::class.java, SingleToolWidgetReceiver::class.java)
+            return@launch
+          }
+          ACTION_VOLUME_UP -> {
+            ToolsController.adjustMediaVolume(context, AudioManager.ADJUST_RAISE)
+            WidgetLiveSyncScheduler.refreshTargets(context, QuickControlsWidgetReceiver::class.java, SingleToolWidgetReceiver::class.java)
+            return@launch
+          }
+          ACTION_VOLUME_DOWN -> {
+            ToolsController.adjustMediaVolume(context, AudioManager.ADJUST_LOWER)
+            WidgetLiveSyncScheduler.refreshTargets(context, QuickControlsWidgetReceiver::class.java, SingleToolWidgetReceiver::class.java)
+            return@launch
+          }
+          ACTION_STACK_CARD_CLICK -> {
+            val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            val cardIndex = intent.getIntExtra("card_index", -1)
+            val stack = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) repo.getStack(appWidgetId) else null
+            val card = if (stack != null && cardIndex in stack.cards.indices) stack.cards[cardIndex] else null
+            val bp = card?.let { repo.findBlueprintById(it.blueprintId) ?: BuiltInBlueprints.findById(it.blueprintId) }
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+              ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              ?.apply { if (bp != null) putExtra("open_blueprint_id", bp.id) }
+            if (launch != null) runCatching { context.startActivity(launch) }
+            return@launch
           }
           WidgetLiveSyncScheduler.ACTION_CLOCK_TICK,
           Intent.ACTION_TIME_TICK -> {
@@ -70,7 +127,11 @@ class WidgetActionReceiver : BroadcastReceiver() {
             return@launch
           }
           AudioManager.RINGER_MODE_CHANGED_ACTION -> {
-            WidgetLiveSyncScheduler.refreshTargets(context, QuickControlsWidgetReceiver::class.java)
+            WidgetLiveSyncScheduler.refreshTargets(
+              context,
+              QuickControlsWidgetReceiver::class.java,
+              SingleToolWidgetReceiver::class.java,
+            )
             return@launch
           }
           MediaBridgeService.ACTION_MEDIA_STATE_CHANGED -> {
@@ -80,22 +141,6 @@ class WidgetActionReceiver : BroadcastReceiver() {
               UniversalStackProvider::class.java,
             )
             return@launch
-          }
-          ACTION_TOGGLE_FLASHLIGHT -> agg.calendarAndTorchRepo.toggleTorch()
-          ACTION_CYCLE_RINGER -> ToolsController.cycleRingerMode(context)
-          ACTION_TOGGLE_DND -> ToolsController.toggleDnd(context)
-          ACTION_VOLUME_UP -> ToolsController.adjustMediaVolume(context, AudioManager.ADJUST_RAISE)
-          ACTION_VOLUME_DOWN -> ToolsController.adjustMediaVolume(context, AudioManager.ADJUST_LOWER)
-          ACTION_STACK_CARD_CLICK -> {
-            val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-            val cardIndex = intent.getIntExtra("card_index", -1)
-            val stack = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) repo.getStack(appWidgetId) else null
-            val card = if (stack != null && cardIndex in stack.cards.indices) stack.cards[cardIndex] else null
-            val bp = card?.let { repo.findBlueprintById(it.blueprintId) ?: BuiltInBlueprints.findById(it.blueprintId) }
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-              ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-              ?.apply { if (bp != null) putExtra("open_blueprint_id", bp.id) }
-            if (launch != null) runCatching { context.startActivity(launch) }
           }
           ACTION_STACK_NEXT, ACTION_STACK_PREV -> {
             val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -107,10 +152,11 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 repo.saveStack(stack.copy(activeIndex = nextIdx))
               }
             }
+            WidgetLiveSyncScheduler.refreshTargets(context, UniversalStackProvider::class.java)
+            return@launch
           }
           Intent.ACTION_USER_PRESENT,
           Intent.ACTION_SCREEN_ON -> {
-            // Throttled: never trigger network directly on unlock unless stale
             if (repo.isWeatherStale()) {
               WeatherSyncWorker.enqueueImmediate(context)
             }
@@ -163,6 +209,7 @@ object WidgetUpdateDispatcher {
     StepsWidgetReceiver::class.java,
     FocusTimerWidgetReceiver::class.java,
     QuickControlsWidgetReceiver::class.java,
+    SingleToolWidgetReceiver::class.java,
   )
 
   fun refreshAll(context: Context) {

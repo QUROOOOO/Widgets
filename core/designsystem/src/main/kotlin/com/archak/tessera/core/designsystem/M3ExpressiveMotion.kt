@@ -7,7 +7,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -15,7 +14,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 
 /**
- * Official Material 3 Expressive spring physics constants:
+ * Official Material 3 Expressive spring physics constants from m3.material.io:
  * - Spatial specs are underdamped (< 1.0 damping) for organic movement & shape morphs.
  * - Effects specs are critically damped (1.0 damping) so color & alpha never overshoot.
  */
@@ -38,12 +37,17 @@ object M3ExpressiveMotion {
 
   fun <T> fastEffects(): SpringSpec<T> = spring(
     dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = 800f,
+    stiffness = 3800f,
   )
 
   fun <T> defaultEffects(): SpringSpec<T> = spring(
     dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = 300f,
+    stiffness = 1600f,
+  )
+
+  fun <T> slowEffects(): SpringSpec<T> = spring(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 800f,
   )
 }
 

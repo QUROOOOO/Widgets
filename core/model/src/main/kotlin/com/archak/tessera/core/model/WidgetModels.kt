@@ -146,6 +146,7 @@ data class StackCardConfig(
   val label: String,
   val contextRule: SmartContextRule = SmartContextRule.ALWAYS,
   val orderIndex: Int = 0,
+  val colorPreset: WidgetColorPreset = WidgetColorPreset.DYNAMIC_MONET,
 )
 
 @Serializable

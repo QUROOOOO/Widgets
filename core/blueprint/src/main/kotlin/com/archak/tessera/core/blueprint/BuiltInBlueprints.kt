@@ -1439,6 +1439,445 @@ object BuiltInBlueprints {
           ),
         ),
       ),
+
+      // 33. Pixel — Tucked Numeral Analog Clock (1:1)
+      WidgetBlueprint(
+        id = "pixel_tucked_clock",
+        title = "Pixel Tucked Analog",
+        subtitle = "Bold 12/3/6/9 numerals tucked near the center on a tonal Monet disc",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.PIXEL_AMBIENT,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.DYNAMIC_MONET,
+        containerShape = ExpressiveShapeId.CIRCLE,
+        paddingDp = 12f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{time.hhmm}",
+              fontSizeSp = 34f,
+              fontWeight = 800,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_PRIMARY_CONTAINER,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 34. Pixel — Floating Numeral Analog Clock (1:1)
+      WidgetBlueprint(
+        id = "pixel_floating_clock",
+        title = "Pixel Floating Analog",
+        subtitle = "No disc backdrop — numerals and hands float cleanly on your wallpaper",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.PIXEL_AMBIENT,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.SKY_NAVY,
+        containerShape = ExpressiveShapeId.CIRCLE,
+        showHighContrastScrim = true,
+        paddingDp = 12f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{time.hhmm}",
+              fontSizeSp = 34f,
+              fontWeight = 800,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_SURFACE,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 35. Pixel — Cut-out Numeral Analog Clock (1:1)
+      WidgetBlueprint(
+        id = "pixel_cutout_clock",
+        title = "Pixel Cut-out Analog",
+        subtitle = "12/3/6/9 punched cleanly through the disc so your wallpaper shines through",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.PIXEL_AMBIENT,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.SAGE_PINE,
+        containerShape = ExpressiveShapeId.CIRCLE,
+        paddingDp = 12f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{time.hhmm}",
+              fontSizeSp = 34f,
+              fontWeight = 800,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_PRIMARY_CONTAINER,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 36. Pixel — Date Hub Analog Clock (1:1)
+      WidgetBlueprint(
+        id = "pixel_date_hub_clock",
+        title = "Date Hub Analog",
+        subtitle = "Analog hands radiating from a central date hub with accent minute tip",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.PIXEL_AMBIENT,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.LAVENDER_PLUM,
+        containerShape = ExpressiveShapeId.CIRCLE,
+        paddingDp = 12f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{date.short}",
+              fontSizeSp = 18f,
+              fontWeight = 700,
+              colorRole = ColorRole.ON_SURFACE,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 37. Nothing OS — 60-Dot Analog Dial (1:1)
+      WidgetBlueprint(
+        id = "nothing_60dot_analog",
+        title = "60-Dot Analog Dial",
+        subtitle = "Matte dial ringed by 60 crisp dots, hollow hour bar, and red pointer hand",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.NOTHING_DOT_MATRIX,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.NOTHING_TRITONE,
+        containerShape = ExpressiveShapeId.CIRCLE,
+        paddingDp = 12f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{time.hhmm}",
+              fontSizeSp = 32f,
+              fontWeight = 900,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_SURFACE,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 38. Nothing OS — Hour-Fill 60-Dot Tile
+      WidgetBlueprint(
+        id = "nothing_hour_fill_clock",
+        title = "Hour-Fill 60 Dots",
+        subtitle = "60-dot matrix filling one red dot per minute as each hour progresses",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.NOTHING_DOT_MATRIX,
+        defaultSize = WidgetSizeBucket.MEDIUM_4X2,
+        supportedSizes = listOf(WidgetSizeBucket.MEDIUM_4X2, WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.NOTHING_TRITONE,
+        paddingDp = 14f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{time.hhmm} · {date.short}",
+              fontSizeSp = 28f,
+              fontWeight = 900,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_SURFACE,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 39. M3 Expressive — Solid + Outlined Overlap Clock
+      WidgetBlueprint(
+        id = "m3_overlap_clock",
+        title = "Overlap Outline Clock",
+        subtitle = "Oversized solid hour digits overlapping thick outlined minute numerals",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.MATERIAL_EXPRESSIVE,
+        defaultSize = WidgetSizeBucket.MEDIUM_4X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2, WidgetSizeBucket.MEDIUM_4X2),
+        defaultColorPreset = WidgetColorPreset.SKY_NAVY,
+        paddingDp = 14f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{time.hhmm}",
+              fontSizeSp = 44f,
+              fontWeight = 900,
+              useDisplayFont = true,
+              colorRole = ColorRole.PRIMARY,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 40. M3 Expressive — Hour-Petal Progress Clock (1:1)
+      WidgetBlueprint(
+        id = "m3_hour_petal_clock",
+        title = "Hour-Petal Clock",
+        subtitle = "12 petal lobes tracking elapsed hours with the active hour highlighted",
+        category = WidgetCategory.CLOCK,
+        world = WidgetWorld.MATERIAL_EXPRESSIVE,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.ROSE_BERRY,
+        containerShape = ExpressiveShapeId.FLOWER,
+        paddingDp = 12f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{time.hhmm}",
+              fontSizeSp = 30f,
+              fontWeight = 800,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_SURFACE,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_ALARM,
+            ),
+          ),
+        ),
+      ),
+
+      // 41. Nothing OS — Pip Tank 100-Dot Battery
+      WidgetBlueprint(
+        id = "nothing_pip_tank_battery",
+        title = "Pip Tank Battery",
+        subtitle = "100-dot grid lighting 1 dot per percent charge — turns red under 20%",
+        category = WidgetCategory.BATTERY,
+        world = WidgetWorld.NOTHING_DOT_MATRIX,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.NOTHING_TRITONE,
+        paddingDp = 14f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{battery.phone}",
+              fontSizeSp = 34f,
+              fontWeight = 900,
+              useDisplayFont = true,
+              colorRole = ColorRole.PRIMARY,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_BATTERY_SETTINGS,
+            ),
+          ),
+        ),
+      ),
+
+      // 42. M3 Expressive — Squiggly Ring Battery
+      WidgetBlueprint(
+        id = "m3_squiggly_battery",
+        title = "Squiggly Ring Battery",
+        subtitle = "Wavy circular progress ring that auto-shifts red when charge drops below 20%",
+        category = WidgetCategory.BATTERY,
+        world = WidgetWorld.MATERIAL_EXPRESSIVE,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2, WidgetSizeBucket.MEDIUM_4X2),
+        defaultColorPreset = WidgetColorPreset.SAGE_PINE,
+        paddingDp = 14f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{battery.phone}",
+              fontSizeSp = 32f,
+              fontWeight = 800,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_SURFACE,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.OPEN_BATTERY_SETTINGS,
+            ),
+          ),
+        ),
+      ),
+
+      // 43. Nothing OS — Dotwave Media Player
+      WidgetBlueprint(
+        id = "nothing_dotwave_media",
+        title = "Dotwave Media",
+        subtitle = "Dot-column waveform scrubber with surgical red playhead and live controls",
+        category = WidgetCategory.MEDIA,
+        world = WidgetWorld.NOTHING_DOT_MATRIX,
+        defaultSize = WidgetSizeBucket.MEDIUM_4X2,
+        supportedSizes = listOf(WidgetSizeBucket.WIDE_4X1, WidgetSizeBucket.MEDIUM_4X2),
+        defaultColorPreset = WidgetColorPreset.NOTHING_TRITONE,
+        paddingDp = 14f,
+        root = ColumnNode(
+          spacingDp = 4f,
+          children = listOf(
+            TextNode(
+              expression = "{media.title}",
+              fontSizeSp = 15f,
+              fontWeight = 800,
+              colorRole = ColorRole.ON_SURFACE,
+              tapAction = TapActionType.MEDIA_PLAY_PAUSE,
+            ),
+            TextNode(
+              expression = "{media.artist}",
+              fontSizeSp = 12f,
+              colorRole = ColorRole.ON_SURFACE_VARIANT,
+            ),
+          ),
+        ),
+      ),
+
+      // 44. Nothing OS — 25-Pill Pace Focus Timer
+      WidgetBlueprint(
+        id = "nothing_pill_pace_focus",
+        title = "Pill Pace 25m Timer",
+        subtitle = "25 rounded pills filling one per minute for crisp Pomodoro focus sprints",
+        category = WidgetCategory.FOCUS_TIMER,
+        world = WidgetWorld.NOTHING_DOT_MATRIX,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2),
+        defaultColorPreset = WidgetColorPreset.NOTHING_TRITONE,
+        paddingDp = 14f,
+        root = ColumnNode(
+          children = listOf(
+            TextNode(
+              expression = "{timer.remaining}",
+              fontSizeSp = 30f,
+              fontWeight = 900,
+              useDisplayFont = true,
+              colorRole = ColorRole.PRIMARY,
+              align = TextAlignMode.CENTER,
+              tapAction = TapActionType.TIMER_TOGGLE,
+            ),
+          ),
+        ),
+      ),
+
+      // 45. M3 Expressive — Stepped Pillar Forecast
+      WidgetBlueprint(
+        id = "m3_stepped_forecast",
+        title = "Stepped Pillar Forecast",
+        subtitle = "Hourly rising & falling color pillars showing temperature trends at a glance",
+        category = WidgetCategory.WEATHER,
+        world = WidgetWorld.MATERIAL_EXPRESSIVE,
+        defaultSize = WidgetSizeBucket.MEDIUM_4X2,
+        supportedSizes = listOf(WidgetSizeBucket.MEDIUM_4X2, WidgetSizeBucket.LARGE_4X3),
+        defaultColorPreset = WidgetColorPreset.PEACH_MAHOGANY,
+        paddingDp = 14f,
+        root = ColumnNode(
+          spacingDp = 4f,
+          children = listOf(
+            TextNode(
+              expression = "{weather.city} · {weather.temp}",
+              fontSizeSp = 16f,
+              fontWeight = 800,
+              colorRole = ColorRole.ON_SURFACE,
+              tapAction = TapActionType.REFRESH_WEATHER,
+            ),
+            TextNode(
+              expression = "{weather.hi_lo} · {weather.cond}",
+              fontSizeSp = 12f,
+              colorRole = ColorRole.ON_SURFACE_VARIANT,
+            ),
+          ),
+        ),
+      ),
+
+      // 46. Nothing OS — Red-Pip Weather Range
+      WidgetBlueprint(
+        id = "nothing_red_pip_weather",
+        title = "Red-Pip Weather Range",
+        subtitle = "Dotted low-to-high temperature track with sliding red current-temp pip",
+        category = WidgetCategory.WEATHER,
+        world = WidgetWorld.NOTHING_DOT_MATRIX,
+        defaultSize = WidgetSizeBucket.MEDIUM_4X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2, WidgetSizeBucket.MEDIUM_4X2),
+        defaultColorPreset = WidgetColorPreset.NOTHING_TRITONE,
+        paddingDp = 14f,
+        root = ColumnNode(
+          spacingDp = 4f,
+          children = listOf(
+            TextNode(
+              expression = "{weather.temp} · {weather.cond}",
+              fontSizeSp = 24f,
+              fontWeight = 900,
+              useDisplayFont = true,
+              colorRole = ColorRole.ON_SURFACE,
+              tapAction = TapActionType.REFRESH_WEATHER,
+            ),
+            TextNode(
+              expression = "{weather.hi_lo}",
+              fontSizeSp = 12f,
+              colorRole = ColorRole.ON_SURFACE_VARIANT,
+            ),
+          ),
+        ),
+      ),
+
+      // 47. Tools — Real Quick Settings & Panel Deck
+      WidgetBlueprint(
+        id = "tools_quick_panel",
+        title = "Quick Tools Deck",
+        subtitle = "Live Torch, Ring/Vibrate/Silent, DND toggle & Wi-Fi panel launcher",
+        category = WidgetCategory.PHOTO_CONTROLS,
+        world = WidgetWorld.MATERIAL_EXPRESSIVE,
+        defaultSize = WidgetSizeBucket.SQUARE_2X2,
+        supportedSizes = listOf(WidgetSizeBucket.SQUARE_2X2, WidgetSizeBucket.MEDIUM_4X2),
+        defaultColorPreset = WidgetColorPreset.HONEY_ESPRESSO,
+        paddingDp = 12f,
+        root = ColumnNode(
+          spacingDp = 8f,
+          children = listOf(
+            RowNode(
+              spacingDp = 8f,
+              children = listOf(
+                PillBadgeNode(
+                  textExpression = "{flashlight.state}",
+                  backgroundRole = ColorRole.PRIMARY,
+                  textRole = ColorRole.ON_PRIMARY,
+                  tapAction = TapActionType.TOGGLE_FLASHLIGHT,
+                  weight = 1f,
+                ),
+                PillBadgeNode(
+                  textExpression = "Ring",
+                  backgroundRole = ColorRole.SECONDARY_CONTAINER,
+                  textRole = ColorRole.ON_SECONDARY_CONTAINER,
+                  tapAction = TapActionType.CYCLE_RINGER_MODE,
+                  weight = 1f,
+                ),
+              ),
+            ),
+            RowNode(
+              spacingDp = 8f,
+              children = listOf(
+                PillBadgeNode(
+                  textExpression = "DND",
+                  backgroundRole = ColorRole.SECONDARY_CONTAINER,
+                  textRole = ColorRole.ON_SECONDARY_CONTAINER,
+                  tapAction = TapActionType.TOGGLE_DND,
+                  weight = 1f,
+                ),
+                PillBadgeNode(
+                  textExpression = "Wi-Fi ↗",
+                  backgroundRole = ColorRole.PRIMARY_CONTAINER,
+                  textRole = ColorRole.ON_PRIMARY_CONTAINER,
+                  tapAction = TapActionType.OPEN_INTERNET_PANEL,
+                  weight = 1f,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     )
   }
 

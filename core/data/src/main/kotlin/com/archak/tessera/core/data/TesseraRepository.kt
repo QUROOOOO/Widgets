@@ -204,6 +204,11 @@ class TesseraRepository(
   fun saveWidgetInstance(instance: WidgetInstance) = db.saveWidgetInstance(instance)
   fun getCustomBlueprints(): List<WidgetBlueprint> = db.getCustomBlueprints()
   fun saveCustomBlueprint(blueprint: WidgetBlueprint) = db.saveCustomBlueprint(blueprint)
+  fun deleteCustomBlueprint(id: String) {
+    db.writableDatabase.delete("custom_blueprints", "id = ?", arrayOf(id))
+  }
+  fun findBlueprintById(id: String): WidgetBlueprint? =
+    db.getCustomBlueprints().firstOrNull { it.id == id }
   fun getNotes(): List<StickyNote> = db.getNotes()
   fun saveNote(note: StickyNote) = db.saveNote(note)
 }

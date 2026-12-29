@@ -5,7 +5,9 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.view.KeyEvent
+import com.archak.tessera.core.blueprint.BuiltInBlueprints
 import com.archak.tessera.core.sensors.MediaBridgeService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,21 @@ class WidgetActionReceiver : BroadcastReceiver() {
           ACTION_TIMER_TOGGLE -> repo.toggleFocusTimer()
           ACTION_TIMER_RESET -> repo.resetFocusTimer()
           ACTION_TOGGLE_FLASHLIGHT -> agg.calendarAndTorchRepo.toggleTorch()
+          ACTION_CYCLE_RINGER -> ToolsController.cycleRingerMode(context)
+          ACTION_TOGGLE_DND -> ToolsController.toggleDnd(context)
+          ACTION_VOLUME_UP -> ToolsController.adjustMediaVolume(context, AudioManager.ADJUST_RAISE)
+          ACTION_VOLUME_DOWN -> ToolsController.adjustMediaVolume(context, AudioManager.ADJUST_LOWER)
+          ACTION_STACK_CARD_CLICK -> {
+            val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            val cardIndex = intent.getIntExtra("card_index", -1)
+            val stack = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) repo.getStack(appWidgetId) else null
+            val card = if (stack != null && cardIndex in stack.cards.indices) stack.cards[cardIndex] else null
+            val bp = card?.let { repo.findBlueprintById(it.blueprintId) ?: BuiltInBlueprints.findById(it.blueprintId) }
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+              ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              ?.apply { if (bp != null) putExtra("open_blueprint_id", bp.id) }
+            if (launch != null) runCatching { context.startActivity(launch) }
+          }
           ACTION_STACK_NEXT, ACTION_STACK_PREV -> {
             val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -70,6 +87,10 @@ class WidgetActionReceiver : BroadcastReceiver() {
     const val ACTION_TIMER_TOGGLE = "com.archak.tessera.ACTION_TIMER_TOGGLE"
     const val ACTION_TIMER_RESET = "com.archak.tessera.ACTION_TIMER_RESET"
     const val ACTION_TOGGLE_FLASHLIGHT = "com.archak.tessera.ACTION_TOGGLE_FLASHLIGHT"
+    const val ACTION_CYCLE_RINGER = "com.archak.tessera.ACTION_CYCLE_RINGER"
+    const val ACTION_TOGGLE_DND = "com.archak.tessera.ACTION_TOGGLE_DND"
+    const val ACTION_VOLUME_UP = "com.archak.tessera.ACTION_VOLUME_UP"
+    const val ACTION_VOLUME_DOWN = "com.archak.tessera.ACTION_VOLUME_DOWN"
     const val ACTION_STACK_NEXT = "com.archak.tessera.ACTION_STACK_NEXT"
     const val ACTION_STACK_PREV = "com.archak.tessera.ACTION_STACK_PREV"
     const val ACTION_STACK_CARD_CLICK = "com.archak.tessera.ACTION_STACK_CARD_CLICK"

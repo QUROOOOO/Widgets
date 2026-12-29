@@ -16,7 +16,24 @@ data class ResolvedWidgetSize(
   val bucket: WidgetLayoutBucket,
 )
 
+/**
+ * Exact Android AppWidget grid math from developer.android.com:
+ * - Portrait cell formula: (73n - 16) x (118m - 16) dp
+ * - Landscape cell formula: (142n - 15) x (66m - 15) dp
+ * - Concentric inner radius: systemRadius - innerPadding
+ */
 object WidgetSizeSpec {
+
+  const val MAX_SYSTEM_CORNER_RADIUS_DP = 28f
+
+  fun cellWidthDp(cols: Int, landscape: Boolean = false): Float =
+    (if (landscape) (142 * cols - 15) else (73 * cols - 16)).coerceAtLeast(57).toFloat()
+
+  fun cellHeightDp(rows: Int, landscape: Boolean = false): Float =
+    (if (landscape) (66 * rows - 15) else (118 * rows - 16)).coerceAtLeast(51).toFloat()
+
+  fun innerCornerRadiusDp(outerRadiusDp: Float = MAX_SYSTEM_CORNER_RADIUS_DP, paddingDp: Float = 14f): Float =
+    (outerRadiusDp - paddingDp).coerceAtLeast(8f)
 
   fun classify(widthDp: Float, heightDp: Float): WidgetLayoutBucket = when {
     heightDp < 105f -> WidgetLayoutBucket.COMPACT_STRIP

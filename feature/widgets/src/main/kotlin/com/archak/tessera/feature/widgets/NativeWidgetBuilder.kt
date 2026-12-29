@@ -18,7 +18,11 @@ import com.archak.tessera.core.model.WidgetColorPreset
 import com.archak.tessera.core.model.WidgetInstance
 import com.archak.tessera.core.model.WidgetRenderData
 import com.archak.tessera.core.model.WidgetWorld
+import com.archak.tessera.core.renderer.PixelClockFace
+import com.archak.tessera.core.renderer.SignatureWidgetArt
 import com.archak.tessera.core.renderer.WidgetVectorArtFactory
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -37,13 +41,13 @@ object NativeWidgetBuilder {
   ): RemoteViews {
     val repo = WidgetServiceLocator.repository(context)
     var instance = repo.getWidgetInstance(appWidgetId)
-    val defaultBp = BuiltInBlueprints.findById(defaultBlueprintId)
+    val defaultBp = repo.findBlueprintById(defaultBlueprintId) ?: BuiltInBlueprints.findById(defaultBlueprintId)
     if (instance == null && appWidgetId != android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) {
       val prefs = context.getSharedPreferences("tessera_pin_handoff", Context.MODE_PRIVATE)
       val pendingBpId = prefs.getString("blueprint_${defaultBp.category.name}", null)
       val pendingPresetName = prefs.getString("preset_${defaultBp.category.name}", null)
       if (pendingBpId != null) {
-        val pendingBp = BuiltInBlueprints.findById(pendingBpId)
+        val pendingBp = repo.findBlueprintById(pendingBpId) ?: BuiltInBlueprints.findById(pendingBpId)
         val pendingPreset = WidgetColorPreset.entries.firstOrNull { it.name == pendingPresetName }
           ?: pendingBp.defaultColorPreset
         instance = WidgetInstance(
@@ -61,7 +65,8 @@ object NativeWidgetBuilder {
           .apply()
       }
     }
-    val blueprint = BuiltInBlueprints.findById(instance?.blueprintId ?: defaultBlueprintId)
+    val blueprint = instance?.blueprintId?.let { repo.findBlueprintById(it) ?: BuiltInBlueprints.findById(it) }
+      ?: defaultBp
     val effectiveInstance = instance ?: WidgetInstance(
       appWidgetId = appWidgetId,
       blueprintId = blueprint.id,
@@ -73,8 +78,8 @@ object NativeWidgetBuilder {
 
     val sizes = WidgetSizeSpec.extractSizes(
       options = options,
-      fallbackWidthDp = (blueprint.defaultSize.cols * 76f),
-      fallbackHeightDp = (blueprint.defaultSize.rows * 74f),
+      fallbackWidthDp = WidgetSizeSpec.cellWidthDp(blueprint.defaultSize.cols),
+      fallbackHeightDp = WidgetSizeSpec.cellHeightDp(blueprint.defaultSize.rows),
     )
 
     val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -117,6 +122,9 @@ object NativeWidgetBuilder {
     widgetCountInPayload: Int = 1,
   ): RemoteViews {
     val density = context.resources.displayMetrics.density.coerceAtLeast(1f)
+    val artViews = buildResearchedSignatureWidget(context, appWidgetId, blueprintId, palette, data, sizeSpec, density)
+    if (artViews != null) return artViews
+
     return when (category) {
       WidgetCategory.AT_A_GLANCE -> buildAtAGlance(context, appWidgetId, palette, data, density)
       WidgetCategory.CLOCK -> if (blueprintId == "bauhaus_modular_clock") {
@@ -129,9 +137,189 @@ object NativeWidgetBuilder {
       WidgetCategory.MEDIA -> buildMedia(context, appWidgetId, palette, data, sizeSpec, density)
       WidgetCategory.BATTERY -> buildBattery(context, appWidgetId, palette, data, density)
       WidgetCategory.FOCUS_TIMER -> buildFocusTimer(context, appWidgetId, palette, data)
-      WidgetCategory.PHOTO_CONTROLS -> buildQuickToggles(context, appWidgetId, palette, data)
+      WidgetCategory.PHOTO_CONTROLS -> buildToolsPanel(context, appWidgetId, palette, data)
       else -> buildHybridFallback(context, appWidgetId, blueprintId, instance, sizeSpec, data, widgetCountInPayload)
     }
+  }
+
+  private fun buildResearchedSignatureWidget(
+    context: Context,
+    appWidgetId: Int,
+    blueprintId: String,
+    palette: WidgetPaletteArgb,
+    data: WidgetRenderData,
+    sizeSpec: ResolvedWidgetSize,
+    density: Float,
+  ): RemoteViews? {
+    val cal = Calendar.getInstance()
+    val h24 = cal.get(Calendar.HOUR_OF_DAY)
+    val h12 = cal.get(Calendar.HOUR)
+    val min = cal.get(Calendar.MINUTE)
+    val sec = cal.get(Calendar.SECOND)
+    val dayShort = java.text.SimpleDateFormat("EEE d", Locale.getDefault()).format(cal.time)
+    val squarePx = (minOf(sizeSpec.sizeF.width, sizeSpec.sizeF.height).coerceAtLeast(96f) * density).roundToInt()
+    val wideW = (sizeSpec.sizeF.width.coerceAtLeast(140f) * density).roundToInt()
+    val wideH = ((sizeSpec.sizeF.height - 28f).coerceAtLeast(80f) * density).roundToInt()
+
+    return when (blueprintId) {
+      "pixel_tucked_clock" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawPixelAnalogClock(squarePx, h24, min, sec, dayShort, PixelClockFace.TUCKED, palette),
+        dayShort, TapActionType.OPEN_ALARM, transparentBg = false,
+      )
+      "pixel_floating_clock" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawPixelAnalogClock(squarePx, h24, min, sec, dayShort, PixelClockFace.FLOATING, palette),
+        "", TapActionType.OPEN_ALARM, transparentBg = true,
+      )
+      "pixel_cutout_clock" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawPixelAnalogClock(squarePx, h24, min, sec, dayShort, PixelClockFace.CUTOUT, palette),
+        dayShort, TapActionType.OPEN_ALARM, transparentBg = true,
+      )
+      "pixel_date_hub_clock" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawPixelAnalogClock(squarePx, h24, min, sec, dayShort, PixelClockFace.DATE_HUB, palette),
+        "", TapActionType.OPEN_ALARM, transparentBg = true,
+      )
+      "nothing_60dot_analog" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawNothing60DotAnalogClock(squarePx, h24, min, sec, palette),
+        dayShort.uppercase(Locale.getDefault()), TapActionType.OPEN_ALARM, transparentBg = true,
+      )
+      "nothing_hour_fill_clock" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawHourFill60DotTile(wideW, wideH, min),
+        String.format(Locale.US, "%02d:%02d  ·  %d/60m", h24, min, min), TapActionType.OPEN_ALARM, transparentBg = false,
+      )
+      "m3_overlap_clock" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawOverlapClock(wideW, wideH, String.format(Locale.US, "%02d", h24), String.format(Locale.US, "%02d", min), palette),
+        dayShort, TapActionType.OPEN_ALARM, transparentBg = false,
+      )
+      "m3_hour_petal_clock" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawHourPetalClock(squarePx, h12, min, palette),
+        dayShort, TapActionType.OPEN_ALARM, transparentBg = false,
+      )
+      "nothing_pip_tank_battery" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawPipTankBattery(squarePx, data.battery.phonePercent, palette),
+        "${data.battery.phonePercent}% · ${if (data.battery.isCharging) "CHG" else String.format(Locale.US, "%.1f°C", data.battery.temperatureC)}",
+        TapActionType.OPEN_BATTERY_SETTINGS, transparentBg = false,
+      )
+      "m3_squiggly_battery" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawSquigglyBatteryRing(squarePx, data.battery.phonePercent, palette),
+        if (data.battery.isCharging) "Fast Charge" else "Phone Battery",
+        TapActionType.OPEN_BATTERY_SETTINGS, transparentBg = false,
+      )
+      "nothing_dotwave_media" -> {
+        val progress = if (data.media.durationMs > 0L) (data.media.positionMs.toFloat() / data.media.durationMs).coerceIn(0.02f, 1f) else 0.45f
+        artCard(
+          context, appWidgetId, palette,
+          SignatureWidgetArt.drawDotwaveMediaBar(wideW, (wideH * 0.65f).roundToInt(), progress, palette),
+          "${data.media.title} — ${data.media.artist}",
+          TapActionType.MEDIA_PLAY_PAUSE, transparentBg = false,
+        )
+      }
+      "nothing_pill_pace_focus" -> {
+        val elapsed = ((data.focusTimer.durationSeconds - data.focusTimer.remainingSeconds) / 60).coerceIn(0, 25)
+        artCard(
+          context, appWidgetId, palette,
+          SignatureWidgetArt.drawPillPaceFocusGrid(squarePx, elapsed, 25, palette),
+          "${data.focusTimer.remainingSeconds / 60}:${String.format(Locale.US, "%02d", data.focusTimer.remainingSeconds % 60)} · ${data.focusTimer.label}",
+          TapActionType.TIMER_TOGGLE, transparentBg = false,
+        )
+      }
+      "m3_stepped_forecast" -> {
+        val temps = data.weather.hourly.take(6).map { it.tempC.roundToInt() }
+        artCard(
+          context, appWidgetId, palette,
+          SignatureWidgetArt.drawSteppedForecastBars(wideW, wideH, temps, palette),
+          "${data.weather.locationName} · ${data.weather.currentTempC.roundToInt()}° ${data.weather.conditionLabel}",
+          TapActionType.REFRESH_WEATHER, transparentBg = false,
+        )
+      }
+      "nothing_red_pip_weather" -> artCard(
+        context, appWidgetId, palette,
+        SignatureWidgetArt.drawRedPipWeatherRange(
+          wideW, (44f * density).roundToInt(),
+          data.weather.lowTempC.roundToInt(), data.weather.highTempC.roundToInt(),
+          data.weather.currentTempC.roundToInt(), palette,
+        ),
+        "${data.weather.currentTempC.roundToInt()}° · L:${data.weather.lowTempC.roundToInt()}° H:${data.weather.highTempC.roundToInt()}°",
+        TapActionType.REFRESH_WEATHER, transparentBg = false,
+      )
+      "tools_quick_panel", "nothing_bellburst_tools", "honey_toggles_grid" ->
+        buildToolsPanel(context, appWidgetId, palette, data)
+      else -> null
+    }
+  }
+
+  private fun artCard(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    bitmap: android.graphics.Bitmap,
+    caption: String,
+    tapAction: TapActionType,
+    transparentBg: Boolean,
+  ): RemoteViews {
+    val rv = RemoteViews(context.packageName, R.layout.widget_art_card)
+    if (transparentBg) {
+      rv.setColorStateList(R.id.art_card_root, "setBackgroundTintList", ColorStateList.valueOf(0x00000000))
+    } else {
+      rv.setColorStateList(R.id.art_card_root, "setBackgroundTintList", ColorStateList.valueOf(palette.background))
+    }
+    rv.setImageViewBitmap(R.id.art_card_image, bitmap)
+    if (caption.isBlank()) {
+      rv.setViewVisibility(R.id.art_card_caption, View.GONE)
+    } else {
+      rv.setViewVisibility(R.id.art_card_caption, View.VISIBLE)
+      rv.setTextViewText(R.id.art_card_caption, caption)
+      rv.setTextColor(R.id.art_card_caption, palette.onSurfaceVariant)
+    }
+    rv.setOnClickPendingIntent(
+      R.id.art_card_root,
+      TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, tapAction, appWidgetId * 10 + 7),
+    )
+    return rv
+  }
+
+  private fun buildToolsPanel(
+    context: Context,
+    appWidgetId: Int,
+    palette: WidgetPaletteArgb,
+    data: WidgetRenderData,
+  ): RemoteViews {
+    val rv = RemoteViews(context.packageName, R.layout.widget_tools_panel)
+    rv.setColorStateList(R.id.tools_panel_root, "setBackgroundTintList", ColorStateList.valueOf(palette.background))
+
+    val torchOn = data.flashlightOn
+    rv.setColorStateList(R.id.tool_btn_torch, "setBackgroundTintList", ColorStateList.valueOf(if (torchOn) palette.primary else palette.primaryContainer))
+    rv.setTextColor(R.id.tool_btn_torch, if (torchOn) palette.onPrimary else palette.onPrimaryContainer)
+    rv.setTextViewText(R.id.tool_btn_torch, if (torchOn) "Torch ON" else "Torch")
+
+    val ringer = ToolsController.ringerLabel(context)
+    rv.setColorStateList(R.id.tool_btn_ringer, "setBackgroundTintList", ColorStateList.valueOf(palette.secondaryContainer))
+    rv.setTextColor(R.id.tool_btn_ringer, palette.onSecondaryContainer)
+    rv.setTextViewText(R.id.tool_btn_ringer, ringer)
+
+    val dndOn = ToolsController.isDndActive(context)
+    rv.setColorStateList(R.id.tool_btn_dnd, "setBackgroundTintList", ColorStateList.valueOf(if (dndOn) palette.accent else palette.secondaryContainer))
+    rv.setTextColor(R.id.tool_btn_dnd, if (dndOn) palette.onPrimary else palette.onSecondaryContainer)
+    rv.setTextViewText(R.id.tool_btn_dnd, if (dndOn) "DND ON" else "DND")
+
+    rv.setColorStateList(R.id.tool_btn_internet, "setBackgroundTintList", ColorStateList.valueOf(palette.surfaceVariant))
+    rv.setTextColor(R.id.tool_btn_internet, palette.onSurface)
+    rv.setTextViewText(R.id.tool_btn_internet, "Wi-Fi ↗")
+
+    rv.setOnClickPendingIntent(R.id.tool_btn_torch, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.TOGGLE_FLASHLIGHT, appWidgetId * 10 + 1))
+    rv.setOnClickPendingIntent(R.id.tool_btn_ringer, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.CYCLE_RINGER_MODE, appWidgetId * 10 + 2))
+    rv.setOnClickPendingIntent(R.id.tool_btn_dnd, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.TOGGLE_DND, appWidgetId * 10 + 3))
+    rv.setOnClickPendingIntent(R.id.tool_btn_internet, TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.OPEN_INTERNET_PANEL, appWidgetId * 10 + 4))
+    return rv
   }
 
   private fun buildAtAGlance(
@@ -452,7 +640,8 @@ object NativeWidgetBuilder {
     data: WidgetRenderData,
     widgetCountInPayload: Int,
   ): RemoteViews {
-    val blueprint = BuiltInBlueprints.findById(blueprintId)
+    val blueprint = WidgetServiceLocator.repository(context).findBlueprintById(blueprintId)
+      ?: BuiltInBlueprints.findById(blueprintId)
     val rendered = WidgetServiceLocator.renderer(context).renderBlueprintBitmap(
       blueprint = blueprint,
       instance = instance,
@@ -470,6 +659,24 @@ object NativeWidgetBuilder {
       TesseraBlueprintWidgetProvider.buildActionPendingIntent(context, TapActionType.OPEN_STUDIO, appWidgetId * 10),
     )
     return rv
+  }
+
+  fun attachStackFillIn(rv: RemoteViews, fillIn: android.content.Intent) {
+    val rootIds = intArrayOf(
+      R.id.art_card_root,
+      R.id.tools_panel_root,
+      R.id.ataglance_root,
+      R.id.clock_stacked_root,
+      R.id.bauhaus_clock_root,
+      R.id.calendar_root,
+      R.id.weather_root,
+      R.id.media_root,
+      R.id.battery_root,
+      R.id.focus_root,
+      R.id.toggles_root,
+      R.id.widget_primary_tap,
+    )
+    rootIds.forEach { rv.setOnClickFillInIntent(it, fillIn) }
   }
 
   fun defaultPresetForWorld(world: WidgetWorld): WidgetColorPreset = when (world) {

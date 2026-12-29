@@ -98,6 +98,11 @@ abstract class TesseraBlueprintWidgetProvider : AppWidgetProvider() {
         TapActionType.OPEN_BATTERY_SETTINGS -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         TapActionType.OPEN_DIGITAL_WELLBEING -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         TapActionType.OPEN_CALENDAR -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        TapActionType.OPEN_INTERNET_PANEL -> Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        TapActionType.OPEN_BLUETOOTH_SETTINGS -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        TapActionType.OPEN_HOTSPOT_SETTINGS -> Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        TapActionType.OPEN_NFC_PANEL -> Intent(Settings.Panel.ACTION_NFC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        TapActionType.OPEN_VOLUME_PANEL -> Intent(Settings.Panel.ACTION_VOLUME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         TapActionType.OPEN_STUDIO, TapActionType.NONE ->
           context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -122,6 +127,10 @@ abstract class TesseraBlueprintWidgetProvider : AppWidgetProvider() {
         TapActionType.TIMER_TOGGLE -> WidgetActionReceiver.ACTION_TIMER_TOGGLE
         TapActionType.TIMER_RESET -> WidgetActionReceiver.ACTION_TIMER_RESET
         TapActionType.TOGGLE_FLASHLIGHT -> WidgetActionReceiver.ACTION_TOGGLE_FLASHLIGHT
+        TapActionType.CYCLE_RINGER_MODE -> WidgetActionReceiver.ACTION_CYCLE_RINGER
+        TapActionType.TOGGLE_DND -> WidgetActionReceiver.ACTION_TOGGLE_DND
+        TapActionType.VOLUME_UP -> WidgetActionReceiver.ACTION_VOLUME_UP
+        TapActionType.VOLUME_DOWN -> WidgetActionReceiver.ACTION_VOLUME_DOWN
         else -> WidgetActionReceiver.ACTION_REFRESH_WEATHER
       }
       val intent = Intent(context, WidgetActionReceiver::class.java).apply { action = broadcastAction }

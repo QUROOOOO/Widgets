@@ -35,7 +35,17 @@ class UniversalStackProvider : AppWidgetProvider() {
         val repo = WidgetServiceLocator.repository(context)
         val data = WidgetServiceLocator.aggregator(context).collectSnapshot()
         for (id in appWidgetIds) {
-          val stack = repo.getStack(id) ?: defaultStack(id).also { repo.saveStack(it) }
+          val existing = repo.getStack(id)
+          val stack = existing ?: run {
+            val template = repo.getStack(0)
+            val cloned = if (template != null && template.cards.isNotEmpty()) {
+              template.copy(appWidgetId = id)
+            } else {
+              defaultStack(id)
+            }
+            repo.saveStack(cloned)
+            cloned
+          }
           val targetIdx = SmartContextEvaluator.resolveTargetIndex(stack, data)
           val effectiveStack = if (targetIdx != stack.activeIndex) {
             stack.copy(activeIndex = targetIdx).also { repo.saveStack(it) }
@@ -177,18 +187,19 @@ private class StackRemoteViewsFactory(
 
   override fun getViewAt(position: Int): RemoteViews {
     val card = cards[position]
-    val blueprint = BuiltInBlueprints.findById(card.blueprintId)
+    val repo = WidgetServiceLocator.repository(context)
+    val blueprint = repo.findBlueprintById(card.blueprintId) ?: BuiltInBlueprints.findById(card.blueprintId)
     val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
     val sizes = WidgetSizeSpec.extractSizes(
       options = options,
-      fallbackWidthDp = (blueprint.defaultSize.cols * 76f),
-      fallbackHeightDp = (blueprint.defaultSize.rows * 74f),
+      fallbackWidthDp = WidgetSizeSpec.cellWidthDp(blueprint.defaultSize.cols),
+      fallbackHeightDp = WidgetSizeSpec.cellHeightDp(blueprint.defaultSize.rows),
     )
     val sizeSpec = sizes.first()
     val data = runBlocking { WidgetServiceLocator.aggregator(context).collectSnapshot() }
     val dark = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
       android.content.res.Configuration.UI_MODE_NIGHT_YES
-    val preset = NativeWidgetBuilder.defaultPresetForWorld(card.world)
+    val preset = card.colorPreset
     val palette = com.archak.tessera.core.designsystem.WidgetPaletteResolver.resolve(
       context = context,
       world = card.world,
@@ -205,7 +216,7 @@ private class StackRemoteViewsFactory(
       shapeId = blueprint.containerShape,
       colorPreset = preset,
     )
-    return NativeWidgetBuilder.buildSingleSize(
+    val rv = NativeWidgetBuilder.buildSingleSize(
       context = context,
       appWidgetId = appWidgetId,
       blueprintId = blueprint.id,
@@ -216,5 +227,8 @@ private class StackRemoteViewsFactory(
       data = data,
       widgetCountInPayload = cards.size.coerceAtLeast(1),
     )
+    val fillIn = Intent().putExtra("card_index", position)
+    NativeWidgetBuilder.attachStackFillIn(rv, fillIn)
+    return rv
   }
 }
